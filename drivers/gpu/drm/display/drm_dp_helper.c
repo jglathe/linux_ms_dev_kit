@@ -4466,6 +4466,14 @@ drm_edp_backlight_probe_max(struct drm_dp_aux *aux, struct drm_edp_backlight_inf
 		}
 	}
 
+	/*
+	 * Remember the bit count we settled on so that drm_edp_backlight_enable()
+	 * can program it again: the TCON of many panels resets DP_EDP_PWMGEN_BIT_COUNT
+	 * to its power-on default when the panel is power cycled, which would
+	 * otherwise leave bl->max out of sync with the hardware.
+	 */
+	bl->pwmgen_bit_count = pn;
+
 	if (!driver_pwm_freq_hz) {
 		if (pn != bit_count)
 			goto bit_count_write_back;
