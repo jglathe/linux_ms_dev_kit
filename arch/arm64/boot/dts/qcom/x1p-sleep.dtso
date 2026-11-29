@@ -13,7 +13,7 @@
  * Needs the genpd "system-state" support for domain idle states
  * (drivers/pmdomain/core.c, domain-idle-state binding), not upstream.
  * Applied to the EL1 DTBs and, together with x1-el2.dtbo and
- * x1p-el2-sleep.dtbo, to the EL2 DTBs.
+ * x1-el2-sleep.dtbo, to the EL2 DTBs.
  */
 
 /dts-v1/;
