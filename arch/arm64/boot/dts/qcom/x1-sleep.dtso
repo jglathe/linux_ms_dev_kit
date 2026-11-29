@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Hamoa (X1E, X1P-64) system sleep: CL5 for system suspend, EL1 and EL2.
+ * See jglathe/linux_ms_dev_kit#102.
+ *
+ * - CL5 (0x01000054) back on the CPU cluster domains, marked "system-state"
+ *   so that genpd only selects it from system suspend. TZ denies the system
+ *   states (...54) while the clusters only request CL4.
+ * - Runtime idle must not use CL5 (DC ZVA erratum), "system-state" keeps it
+ *   out of runtime idle.
+ *
+ * Needs the genpd "system-state" support for domain idle states
+ * (drivers/pmdomain/core.c, domain-idle-state binding), not upstream.
+ * Applied to the EL1 DTBs and, together with x1-el2.dtbo and
+ * x1-el2-sleep.dtbo, to the EL2 DTBs. Purwa (X1P-42) uses x1p-sleep.dtso.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&cluster_cl5 {
+	system-state;
+};
+
+&cluster_pd0 {
+	domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
+};
+
+&cluster_pd1 {
+	domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
+};
+
+&cluster_pd2 {
+	domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
+};
