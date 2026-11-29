@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Purwa (X1P-42) variant of x1-sleep.dtso: Purwa has only two CPU clusters,
+ * cluster_pd2 does not exist there and fdtoverlay would fail on the label.
+ * Otherwise identical, see jglathe/linux_ms_dev_kit#102.
+ *
+ * - CL5 (0x01000054) back on the CPU cluster domains, marked "system-state"
+ *   so that genpd only selects it from system suspend. TZ denies the system
+ *   states (...54) while the clusters only request CL4.
+ * - Runtime idle must not use CL5 (DC ZVA erratum), "system-state" keeps it
+ *   out of runtime idle.
+ *
+ * Needs the genpd "system-state" support for domain idle states
+ * (drivers/pmdomain/core.c, domain-idle-state binding), not upstream.
+ * Applied to the EL1 DTBs and, together with x1-el2.dtbo and
+ * x1p-el2-sleep.dtbo, to the EL2 DTBs.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&cluster_cl5 {
+	system-state;
+};
+
+&cluster_pd0 {
+	domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
+};
+
+&cluster_pd1 {
+	domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
+};
