@@ -1,3 +1,17 @@
+linux-qcom-x1e (7.3.3-jg-5) stonking; urgency=medium
+
+  * soc: qcom: aoss: Fix the prevent_aoss_sleep message [Birk Skyum <birk.skyum@pm.me>]
+  * soc: qcom: aoss: Add a parameter that keeps the AOSS out of sleep [Birk Skyum <birk.skyum@pm.me>]
+  * drm/dp: restore PWMGEN_BIT_COUNT in drm_edp_backlight_enable()
+  * arm64: dts: qcom: lenovo-ideapad-slim5x: remove regulator-always-on on the edp rail
+  * pinctrl: qcom: x1e80100: emulate dual-edge wake IRQs [Hugo Malinen <patch@tokoro.fi>]
+  * arm64: dts: qcom: x1[p]-sleep: split CL5 system suspend out of the EL2 overlays
+  * arm64: dts: qcom: drop x1p-el2-sleep, use x1-el2-sleep on Purwa too
+  * arm64: dts: qcom: T14s, IdeaPad Slim 5x: CL5 system suspend at EL1 too
+  * usb: typec: mux: ps883x: add VDDIO stabilizing delay on power-up
+
+ -- Jens Glathe <jens.glathe@oldschoololutions.biz>  Mon, 30 Nov 2026 10:10:00 +0100
+
 linux-qcom-x1e (7.3.3-jg-4) stonking; urgency=medium
 
   * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: remove the x1 speed cap
