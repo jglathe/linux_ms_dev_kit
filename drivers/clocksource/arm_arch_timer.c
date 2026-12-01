@@ -590,10 +590,11 @@ static irqreturn_t arch_timer_handler_phys(int irq, void *dev_id)
 static __always_inline int arch_timer_shutdown(const int access,
 					       struct clock_event_device *clk)
 {
-	arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CTRL,
-				  ARCH_TIMER_CTRL_ENABLE | ARCH_TIMER_CTRL_IT_MASK);
-	arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CVAL,
-				  BIT(arch_counter_get_width() - 1) - 1);
+	unsigned long ctrl;
+
+	ctrl = arch_timer_reg_read_cp15(access, ARCH_TIMER_REG_CTRL);
+	ctrl &= ~ARCH_TIMER_CTRL_ENABLE;
+	arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CTRL, ctrl);
 
 	return 0;
 }
@@ -967,77 +968,116 @@ static int arch_timer_dying_cpu(unsigned int cpu)
 static DEFINE_PER_CPU(unsigned long, saved_cntkctl);
 
 /*
- * On the SoCs listed in arch_timer_idle_deadline_init(), the vendor's
- * hypervisor only lets a CPU power down, and with it the cluster and the
- * SoC, if the vCPU has a virtual timer deadline to wake up for. A timer
- * that is disabled or masked does not count.
+ * On some Qualcomm SoCs (X1E80100, X1P42100), the firmware only lets a CPU
+ * power down, and with it the cluster and the SoC, if the timer the kernel
+ * ticks on holds a far-away deadline to wake up for:
+ *
+ *  - Under Gunyah (EL1, virtual timer), the hypervisor counts a vCPU timer
+ *    only if it is enabled and unmasked, and programs its low-power timer
+ *    from the next timeout.
+ *
+ *  - With Linux at EL2 (physical or hypervisor timer), TZ/PSCI derives the
+ *    APSS wake-up deadline from the CVAL of that timer, even if the timer
+ *    is disabled. A stale CVAL in the past makes the system-level PSCI
+ *    CPU_SUSPEND return immediately, over and over.
  *
  * A CPU that goes idle with nothing to wait for has had its clock event
  * device shut down (NOHZ, the broadcast device, the frozen tick of
- * suspend-to-idle) and so leaves the timer disabled. In suspend-to-idle
- * that is every CPU: the system-level PSCI state is accepted and held,
- * but nothing is ever powered down.
+ * suspend-to-idle), which leaves the timer disabled with whatever CVAL it
+ * had. In suspend-to-idle that is every CPU, and the SoC never sleeps.
  *
- * Give such a CPU a deadline half the clock event device's range away
- * for as long as it is in the idle state. The full range does not work:
- * the compare value then lies beyond the counter's width, and the
- * hypervisor treats it like no deadline at all. Interrupts are disabled
- * from CPU_PM_ENTER to CPU_PM_EXIT, so should the deadline ever be
- * reached, the timer is back in its previous state before the interrupt
- * can be taken.
+ * Give such a CPU a deadline of 2^(counter width - 1) - 1 ticks, an
+ * absolute CVAL of 2^55 - 1 for the usual 56-bit counter (~59 years at
+ * 19.2 MHz), enabled and unmasked, for as long as it is in the idle state.
+ * Neither a CVAL with the top bit of the counter width set (the value
+ * reads as negative, i.e. already expired) nor a deadline beyond the
+ * counter width is accepted by the firmware, so this is the largest value
+ * that works. Interrupts are disabled from CPU_PM_ENTER to CPU_PM_EXIT,
+ * so should the deadline ever be reached, the timer is back in its
+ * previous state before the interrupt can be taken.
+ *
+ * CVAL is programmed before CTRL, so that an old CVAL in the past can not
+ * raise a spurious interrupt when the timer is enabled.
  */
-static bool arch_timer_idle_deadline __ro_after_init;
-static DEFINE_PER_CPU(unsigned long, idle_deadline_saved_ctrl);
-static DEFINE_PER_CPU(bool, idle_deadline_armed);
+static int arch_timer_park_access __ro_after_init = -1;
+static DEFINE_PER_CPU(unsigned long, park_saved_ctrl);
+static DEFINE_PER_CPU(bool, park_armed);
 
-static void arch_timer_idle_deadline_enter(void)
+static __always_inline void arch_timer_park_enter(const int access)
 {
-	struct clock_event_device *clk = this_cpu_ptr(arch_timer_evt);
 	unsigned long ctrl;
 
-	if (!arch_timer_idle_deadline)
-		return;
-
-	ctrl = arch_timer_reg_read_cp15(ARCH_TIMER_VIRT_ACCESS,
-					ARCH_TIMER_REG_CTRL);
+	ctrl = arch_timer_reg_read_cp15(access, ARCH_TIMER_REG_CTRL);
 	if ((ctrl & ARCH_TIMER_CTRL_ENABLE) && !(ctrl & ARCH_TIMER_CTRL_IT_MASK))
 		return;
 
-	__this_cpu_write(idle_deadline_saved_ctrl, ctrl);
-	__this_cpu_write(idle_deadline_armed, true);
-	set_next_event(ARCH_TIMER_VIRT_ACCESS, clk->max_delta_ticks >> 1, clk);
+	__this_cpu_write(park_saved_ctrl, ctrl);
+	__this_cpu_write(park_armed, true);
+
+	arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CVAL,
+				  BIT_ULL(arch_counter_get_width() - 1) - 1);
+	arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CTRL,
+				  ARCH_TIMER_CTRL_ENABLE);
 }
 
-static void arch_timer_idle_deadline_exit(void)
+static __always_inline void arch_timer_park_exit(const int access)
 {
-	if (!__this_cpu_read(idle_deadline_armed))
+	if (!__this_cpu_read(park_armed))
 		return;
 
-	arch_timer_reg_write_cp15(ARCH_TIMER_VIRT_ACCESS, ARCH_TIMER_REG_CTRL,
-				  __this_cpu_read(idle_deadline_saved_ctrl));
-	__this_cpu_write(idle_deadline_armed, false);
+	arch_timer_reg_write_cp15(access, ARCH_TIMER_REG_CTRL,
+				  __this_cpu_read(park_saved_ctrl));
+	__this_cpu_write(park_armed, false);
 }
 
-static void __init arch_timer_idle_deadline_init(void)
+static void arch_timer_park_idle_enter(void)
+{
+	if (arch_timer_park_access == ARCH_TIMER_VIRT_ACCESS)
+		arch_timer_park_enter(ARCH_TIMER_VIRT_ACCESS);
+	else if (arch_timer_park_access == ARCH_TIMER_PHYS_ACCESS)
+		arch_timer_park_enter(ARCH_TIMER_PHYS_ACCESS);
+}
+
+static void arch_timer_park_idle_exit(void)
+{
+	if (arch_timer_park_access == ARCH_TIMER_VIRT_ACCESS)
+		arch_timer_park_exit(ARCH_TIMER_VIRT_ACCESS);
+	else if (arch_timer_park_access == ARCH_TIMER_PHYS_ACCESS)
+		arch_timer_park_exit(ARCH_TIMER_PHYS_ACCESS);
+}
+
+static void __init arch_timer_park_init(void)
 {
 	/*
-	 * Qualcomm SoCs whose hypervisor (Gunyah) has been seen to behave
-	 * this way. It only matters when Linux runs under it, at EL1, on
-	 * the virtual timer.
+	 * Qualcomm SoCs whose firmware has been seen to behave this way,
+	 * under Gunyah at EL1 as well as with Linux at EL2.
 	 */
-	static const char * const needs_idle_deadline[] __initconst = {
+	static const char * const needs_park[] __initconst = {
 		"qcom,x1e80100",
 		"qcom,x1p42100",
 		NULL
 	};
 
-	if (arch_timer_uses_ppi != ARCH_TIMER_VIRT_PPI)
+	if (!of_machine_compatible_match(needs_park))
 		return;
 
-	if (of_machine_compatible_match(needs_idle_deadline)) {
-		arch_timer_idle_deadline = true;
-		pr_info("idle CPUs keep a far timer deadline for the hypervisor\n");
+	/* The same mapping as in __arch_timer_setup() */
+	switch (arch_timer_uses_ppi) {
+	case ARCH_TIMER_VIRT_PPI:
+	case ARCH_TIMER_HYP_VIRT_PPI:
+		arch_timer_park_access = ARCH_TIMER_VIRT_ACCESS;
+		break;
+	case ARCH_TIMER_PHYS_SECURE_PPI:
+	case ARCH_TIMER_PHYS_NONSECURE_PPI:
+	case ARCH_TIMER_HYP_PPI:
+		arch_timer_park_access = ARCH_TIMER_PHYS_ACCESS;
+		break;
+	default:
+		return;
 	}
+
+	pr_info("idle CPUs keep a far timer deadline for the firmware (%s timer)\n",
+		arch_timer_park_access == ARCH_TIMER_VIRT_ACCESS ? "virtual" : "physical");
 }
 
 static int arch_timer_cpu_pm_notify(struct notifier_block *self,
@@ -1048,9 +1088,9 @@ static int arch_timer_cpu_pm_notify(struct notifier_block *self,
 
 		cpumask_clear_cpu(smp_processor_id(), &evtstrm_available);
 
-		arch_timer_idle_deadline_enter();
+		arch_timer_park_idle_enter();
 	} else if (action == CPU_PM_ENTER_FAILED || action == CPU_PM_EXIT) {
-		arch_timer_idle_deadline_exit();
+		arch_timer_park_idle_exit();
 
 		arch_timer_set_cntkctl(__this_cpu_read(saved_cntkctl));
 
@@ -1066,7 +1106,7 @@ static struct notifier_block arch_timer_cpu_pm_notifier = {
 
 static int __init arch_timer_cpu_pm_init(void)
 {
-	arch_timer_idle_deadline_init();
+	arch_timer_park_init();
 
 	return cpu_pm_register_notifier(&arch_timer_cpu_pm_notifier);
 }
