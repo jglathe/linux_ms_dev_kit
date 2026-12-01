@@ -512,6 +512,7 @@ void pci_hp_ignore_link_change(struct pci_dev *pdev)
 	set_bit(PCI_LINK_CHANGING, &pdev->priv_flags);
 	smp_mb__after_atomic(); /* pairs with implied barrier of wait_event() */
 }
+EXPORT_SYMBOL_GPL(pci_hp_ignore_link_change);
 
 /**
  * pci_hp_unignore_link_change - end code section causing spurious link changes
@@ -527,6 +528,7 @@ void pci_hp_unignore_link_change(struct pci_dev *pdev)
 	clear_bit(PCI_LINK_CHANGING, &pdev->priv_flags);
 	wake_up_all(&pci_hp_link_change_wq);
 }
+EXPORT_SYMBOL_GPL(pci_hp_unignore_link_change);
 
 /**
  * pci_hp_spurious_link_change - check for spurious link changes
