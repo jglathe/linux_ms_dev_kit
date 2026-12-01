@@ -1055,6 +1055,7 @@ static void __init arch_timer_park_init(void)
 	static const char * const needs_park[] __initconst = {
 		"qcom,x1e80100",
 		"qcom,x1p42100",
+		"qcom,sc8280xp",
 		NULL
 	};
 
