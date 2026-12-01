@@ -304,6 +304,20 @@ static int pciehp_resume_noirq(struct pcie_device *dev)
 		 * and synthesize a Presence Detect Changed event.
 		 */
 		if (pciehp_device_replaced(ctrl)) {
+			/*
+			 * A driver may expect link changes because its device
+			 * is booting again, as after a restore from hibernation,
+			 * and may not answer or still report a boot-stage
+			 * identity. Leave the device alone and have the IRQ
+			 * thread check again once that is over.
+			 */
+			if (test_bit(PCI_LINK_CHANGING,
+				     &ctrl->pcie->port->priv_flags)) {
+				ctrl_dbg(ctrl, "device not ready, check deferred\n");
+				pciehp_request(ctrl, PCI_EXP_SLTSTA_DLLSC);
+				return 0;
+			}
+
 			ctrl_dbg(ctrl, "device replaced during system sleep\n");
 			pci_walk_bus(ctrl->pcie->port->subordinate,
 				     pci_dev_set_disconnected, NULL);
