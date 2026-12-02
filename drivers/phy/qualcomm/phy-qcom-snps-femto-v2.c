@@ -119,6 +119,7 @@ struct phy_override_seq {
  * @phy_reset: phy reset control
  * @vregs: regulator supplies bulk data
  * @phy_initialized: if PHY has been initialized correctly
+ * @clks_gated: clocks were released by runtime suspend
  * @mode: contains the current mode the PHY is in
  * @update_seq_cfg: tuning parameters for phy init
  */
@@ -134,6 +135,7 @@ struct qcom_snps_hsphy {
 	struct regulator_bulk_data vregs[SNPS_HS_NUM_VREGS];
 
 	bool phy_initialized;
+	bool clks_gated;
 	enum phy_mode mode;
 	struct phy_override_seq update_seq_cfg[NUM_HSPHY_TUNING_PARAMS];
 };
@@ -210,18 +212,43 @@ static int __maybe_unused qcom_snps_hsphy_runtime_suspend(struct device *dev)
 {
 	struct qcom_snps_hsphy *hsphy = dev_get_drvdata(dev);
 
+	int ret;
+
 	if (!hsphy->phy_initialized)
 		return 0;
 
-	return qcom_snps_hsphy_suspend(hsphy);
+	ret = qcom_snps_hsphy_suspend(hsphy);
+	if (ret)
+		return ret;
+
+	/*
+	 * Release the ref clock (RPMh CXO on some SoCs) so that the XO vote
+	 * can be dropped while the PHY is runtime suspended. The DP/DM wakeup
+	 * interrupts do not depend on it.
+	 */
+	if (!hsphy->clks_gated) {
+		clk_bulk_disable_unprepare(hsphy->num_clks, hsphy->clks);
+		hsphy->clks_gated = true;
+	}
+
+	return 0;
 }
 
 static int __maybe_unused qcom_snps_hsphy_runtime_resume(struct device *dev)
 {
 	struct qcom_snps_hsphy *hsphy = dev_get_drvdata(dev);
 
+	int ret;
+
 	if (!hsphy->phy_initialized)
 		return 0;
+
+	if (hsphy->clks_gated) {
+		ret = clk_bulk_prepare_enable(hsphy->num_clks, hsphy->clks);
+		if (ret)
+			return ret;
+		hsphy->clks_gated = false;
+	}
 
 	return qcom_snps_hsphy_resume(hsphy);
 }
@@ -481,7 +508,9 @@ static int qcom_snps_hsphy_exit(struct phy *phy)
 	struct qcom_snps_hsphy *hsphy = phy_get_drvdata(phy);
 
 	reset_control_assert(hsphy->phy_reset);
-	clk_bulk_disable_unprepare(hsphy->num_clks, hsphy->clks);
+	if (!hsphy->clks_gated)
+		clk_bulk_disable_unprepare(hsphy->num_clks, hsphy->clks);
+	hsphy->clks_gated = false;
 	regulator_bulk_disable(ARRAY_SIZE(hsphy->vregs), hsphy->vregs);
 	hsphy->phy_initialized = false;
 
