@@ -4,12 +4,14 @@
  */
 
 #include <asm/div64.h>
+#include <linux/debugfs.h>
 #include <linux/interconnect-provider.h>
 #include <linux/list_sort.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
 
+#include <soc/qcom/cmd-db.h>
 #include <soc/qcom/rpmh.h>
 #include <soc/qcom/tcs.h>
 
@@ -420,6 +422,58 @@ static int qcom_icc_bcm_voter_suspend_noirq(struct device *dev)
 	return 0;
 }
 
+/*
+ * DEBUG: "echo '<cmd-db name> <hex data>' > /sys/kernel/debug/bcm_voter_rpmh_poke"
+ * ("<name>+<offset> <hex data>" for a VRM sub-register) sends one ACTIVE_ONLY write from the APPS DRV to a resource Linux does not
+ * otherwise manage (e.g. a BCM or ARC the bootloader may have left voted).
+ * An ACTIVE_ONLY write never gets a SLEEP entry, so the value also holds while
+ * the SoC sleeps. For a BCM, 0x40000000 = commit, no vote. For an ARC, 0.
+ */
+static ssize_t rpmh_poke_write(struct file *f, const char __user *ubuf,
+			       size_t len, loff_t *ppos)
+{
+	struct bcm_voter *voter = f->private_data;
+	struct tcs_cmd cmd = { 0 };
+	char buf[64], name[16], *plus;
+	u32 addr, data, off = 0;
+	int ret;
+
+	if (len >= sizeof(buf))
+		return -EINVAL;
+	if (copy_from_user(buf, ubuf, len))
+		return -EFAULT;
+	buf[len] = '\0';
+	if (sscanf(buf, "%15s %x", name, &data) != 2)
+		return -EINVAL;
+
+	/* "name+off": e.g. "lnbclka3+4" is the enable register of a VRM resource */
+	plus = strchr(name, '+');
+	if (plus) {
+		*plus = '\0';
+		if (kstrtou32(plus + 1, 0, &off) || off > 0xfc)
+			return -EINVAL;
+	}
+
+	addr = cmd_db_read_addr(name);
+	if (!addr)
+		return -ENOENT;
+	addr += off;
+
+	cmd.addr = addr;
+	cmd.data = data;
+	cmd.wait = true;
+	ret = rpmh_write(voter->dev, RPMH_ACTIVE_ONLY_STATE, &cmd, 1);
+	dev_info(voter->dev, "RPMH-POKE %s addr=0x%05x data=0x%08x ret=%d\n",
+		 name, addr, data, ret);
+	return ret ? ret : len;
+}
+
+static const struct file_operations rpmh_poke_fops = {
+	.open = simple_open,
+	.write = rpmh_poke_write,
+	.llseek = noop_llseek,
+};
+
 static const struct dev_pm_ops qcom_icc_bcm_voter_pm_ops = {
 	NOIRQ_SYSTEM_SLEEP_PM_OPS(qcom_icc_bcm_voter_suspend_noirq, NULL)
 };
@@ -444,6 +498,7 @@ static int qcom_icc_bcm_voter_probe(struct platform_device *pdev)
 	INIT_LIST_HEAD(&voter->ws_list);
 
 	platform_set_drvdata(pdev, voter);
+	debugfs_create_file("bcm_voter_rpmh_poke", 0200, NULL, voter, &rpmh_poke_fops);
 
 	mutex_lock(&bcm_voter_lock);
 	list_add_tail(&voter->voter_node, &bcm_voters);
