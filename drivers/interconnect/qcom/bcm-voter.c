@@ -37,6 +37,9 @@ struct bcm_voter {
 	struct list_head ws_list;
 	struct list_head voter_node;
 	u32 tcs_wait;
+	/* DEBUG: every BCM served by this voter, for the suspend_noirq dump */
+	struct qcom_icc_bcm *dbg_bcms[160];
+	unsigned int dbg_num;
 };
 
 static int cmp_vcd(void *priv, const struct list_head *a, const struct list_head *b)
@@ -256,6 +259,7 @@ void qcom_icc_bcm_voter_add(struct bcm_voter *voter, struct qcom_icc_bcm *bcm)
 
 	if (list_empty(&bcm->ws_list))
 		list_add_tail(&bcm->ws_list, &voter->ws_list);
+	bcm->dbg_committed = true;
 
 	mutex_unlock(&voter->lock);
 }
@@ -367,6 +371,59 @@ out:
 }
 EXPORT_SYMBOL_GPL(qcom_icc_bcm_voter_commit);
 
+/* DEBUG: remember every BCM a provider owns, even if Linux never votes on it */
+void qcom_icc_bcm_voter_track(struct bcm_voter *voter, struct qcom_icc_bcm *bcm)
+{
+	unsigned int i;
+
+	mutex_lock(&voter->lock);
+	for (i = 0; i < voter->dbg_num; i++)
+		if (voter->dbg_bcms[i] == bcm)
+			goto out;
+	if (voter->dbg_num < ARRAY_SIZE(voter->dbg_bcms))
+		voter->dbg_bcms[voter->dbg_num++] = bcm;
+out:
+	mutex_unlock(&voter->lock);
+}
+EXPORT_SYMBOL_GPL(qcom_icc_bcm_voter_track);
+
+/*
+ * DEBUG: dump every BCM right before the system sleeps. A BCM whose WAKE and
+ * SLEEP buckets are equal is dropped from ws_list, so it gets no SLEEP TCS
+ * command at all and keeps its last AMC value while the SoC sleeps; a BCM
+ * Linux never committed keeps whatever the bootloader left in it.
+ */
+static int qcom_icc_bcm_voter_suspend_noirq(struct device *dev)
+{
+	struct bcm_voter *voter = dev_get_drvdata(dev);
+	unsigned int i;
+
+	if (!voter || !mutex_trylock(&voter->lock))
+		return 0;
+
+	for (i = 0; i < voter->dbg_num; i++) {
+		struct qcom_icc_bcm *b = voter->dbg_bcms[i];
+		bool ws = !list_empty(&b->ws_list);
+		u64 ex = ws ? b->vote_x[QCOM_ICC_BUCKET_SLEEP] : b->vote_x[QCOM_ICC_BUCKET_AMC];
+		u64 ey = ws ? b->vote_y[QCOM_ICC_BUCKET_SLEEP] : b->vote_y[QCOM_ICC_BUCKET_AMC];
+
+		dev_info(dev, "BCMDUMP %-5s addr=0x%05x amc=%llu/%llu wake=%llu/%llu sleep=%llu/%llu ws=%d committed=%d keepalive=%d eff_sleep=%llu/%llu%s\n",
+			 b->name, b->addr,
+			 b->vote_x[QCOM_ICC_BUCKET_AMC], b->vote_y[QCOM_ICC_BUCKET_AMC],
+			 b->vote_x[QCOM_ICC_BUCKET_WAKE], b->vote_y[QCOM_ICC_BUCKET_WAKE],
+			 b->vote_x[QCOM_ICC_BUCKET_SLEEP], b->vote_y[QCOM_ICC_BUCKET_SLEEP],
+			 ws, b->dbg_committed, b->keepalive, ex, ey,
+			 !b->dbg_committed ? "  <== NEVER WRITTEN BY LINUX (bootloader value)" :
+			 (ex || ey) ? "  <== STAYS VOTED IN SLEEP" : "");
+	}
+	mutex_unlock(&voter->lock);
+	return 0;
+}
+
+static const struct dev_pm_ops qcom_icc_bcm_voter_pm_ops = {
+	NOIRQ_SYSTEM_SLEEP_PM_OPS(qcom_icc_bcm_voter_suspend_noirq, NULL)
+};
+
 static int qcom_icc_bcm_voter_probe(struct platform_device *pdev)
 {
 	struct device_node *np = pdev->dev.of_node;
@@ -386,6 +443,8 @@ static int qcom_icc_bcm_voter_probe(struct platform_device *pdev)
 	INIT_LIST_HEAD(&voter->commit_list);
 	INIT_LIST_HEAD(&voter->ws_list);
 
+	platform_set_drvdata(pdev, voter);
+
 	mutex_lock(&bcm_voter_lock);
 	list_add_tail(&voter->voter_node, &bcm_voters);
 	mutex_unlock(&bcm_voter_lock);
@@ -403,6 +462,7 @@ static struct platform_driver qcom_icc_bcm_voter_driver = {
 	.probe = qcom_icc_bcm_voter_probe,
 	.driver = {
 		.name		= "bcm_voter",
+		.pm		= pm_sleep_ptr(&qcom_icc_bcm_voter_pm_ops),
 		.of_match_table = bcm_voter_of_match,
 	},
 };

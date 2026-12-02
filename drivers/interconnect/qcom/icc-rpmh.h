@@ -135,6 +135,7 @@ struct qcom_icc_bcm {
 	u32 enable_mask;
 	bool dirty;
 	bool keepalive;
+	bool dbg_committed;	/* DEBUG */
 	struct bcm_db aux_data;
 	struct list_head list;
 	struct list_head ws_list;
