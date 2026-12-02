@@ -2597,6 +2597,7 @@ struct qmp_combo {
 	unsigned int dp_aux_cfg;
 	struct phy_configure_opts_dp dp_opts;
 	unsigned int dp_init_count;
+	bool pm_skip_force;
 	bool dp_powered_on;
 
 	struct clk_fixed_rate pipe_clk_fixed;
@@ -4464,9 +4465,40 @@ static int __maybe_unused qmp_combo_runtime_resume(struct device *dev)
 	return 0;
 }
 
+/*
+ * System sleep: the PHY core holds a runtime PM reference on the PHY while it
+ * is powered on and the PM core holds one on every device during suspend, so
+ * the runtime suspend callback never runs for s2idle with a wakeup capable
+ * host. Run it explicitly so the aux/com_aux (and thus XO) votes are dropped,
+ * unless DP is using the PHY.
+ */
+static int qmp_combo_suspend(struct device *dev)
+{
+	struct qmp_combo *qmp = dev_get_drvdata(dev);
+
+	qmp->pm_skip_force = qmp->dp_init_count;
+	if (qmp->pm_skip_force)
+		return 0;
+
+	return pm_runtime_force_suspend(dev);
+}
+
+static int qmp_combo_resume(struct device *dev)
+{
+	struct qmp_combo *qmp = dev_get_drvdata(dev);
+
+	if (qmp->pm_skip_force) {
+		qmp->pm_skip_force = false;
+		return 0;
+	}
+
+	return pm_runtime_force_resume(dev);
+}
+
 static const struct dev_pm_ops qmp_combo_pm_ops = {
 	SET_RUNTIME_PM_OPS(qmp_combo_runtime_suspend,
 			   qmp_combo_runtime_resume, NULL)
+	SET_SYSTEM_SLEEP_PM_OPS(qmp_combo_suspend, qmp_combo_resume)
 };
 
 static int qmp_combo_reset_init(struct qmp_combo *qmp)
