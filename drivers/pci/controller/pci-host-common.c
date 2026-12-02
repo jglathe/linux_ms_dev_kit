@@ -274,7 +274,15 @@ static int __pci_host_common_d3cold_possible(struct pci_dev *pdev,
 	if (!pdev->dev.driver && !pci_is_enabled(pdev))
 		return 0;
 
-	if (pdev->current_state != PCI_D3hot)
+	/*
+	 * A Root Port with !bridge_d3 (e.g. commit 0b8b7e7267ce, "PCI:
+	 * Avoid bridge D3 on Qualcomm SC8280XP") is left in D0 by the PCI
+	 * core.  pci_walk_bus() still visits that port; skip the D3hot
+	 * requirement for it so it does not veto host D3cold.  The wakeup
+	 * / PME(D3cold) check below is unchanged.
+	 */
+	if (pdev->current_state != PCI_D3hot &&
+	    !(pci_pcie_type(pdev) == PCI_EXP_TYPE_ROOT_PORT && !pdev->bridge_d3))
 		goto exit;
 
 	if (device_may_wakeup(&pdev->dev)) {
