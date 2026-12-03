@@ -20,6 +20,7 @@
 #include <linux/kernel.h>
 #include <linux/limits.h>
 #include <linux/init.h>
+#include <linux/module.h>
 #include <linux/of.h>
 #include <linux/of_pci.h>
 #include <linux/pci.h>
@@ -35,6 +36,7 @@
 #include <linux/slab.h>
 #include <linux/types.h>
 #include <linux/units.h>
+#include <dt-bindings/interconnect/qcom,icc.h>
 
 #include "../../pci.h"
 #include "../pci-host-common.h"
@@ -308,6 +310,7 @@ struct qcom_pcie {
 	struct gpio_desc *reset;
 	int global_irq;
 	bool use_pm_opp;
+	bool icc_mem_wake_tag;
 };
 
 #define to_qcom_pcie(x)		dev_get_drvdata((x)->dev)
@@ -2332,6 +2335,26 @@ err_pm_runtime_put:
 	return ret;
 }
 
+/*
+ * DEBUG: what to do with the PCIe-MEM interconnect vote while the RC is
+ * powered off in suspend (controls what the RPMh SLEEP and WAKE sets carry
+ * for the PCI0, SH0 and MC0 BCMs on that path).  Toggle at runtime via
+ * /sys/module/pcie_qcom/parameters/icc_mem_suspend_mode
+ *
+ *  0: icc_disable() - no PCI0 vote in any set (MC0/SH0 only via keepalive)
+ *  1: 1 kBps, tag ALWAYS - AMC, WAKE and SLEEP all keep the vote
+ *  2: 1 kBps, tag WAKE   - only the WAKE set keeps the vote, so the SLEEP
+ *     set may drop it (SoC may collapse) while RPMh restores it on wake-up
+ */
+#define QCOM_PCIE_ICC_MEM_SUSPEND_DISABLE	0
+#define QCOM_PCIE_ICC_MEM_SUSPEND_ALWAYS	1
+#define QCOM_PCIE_ICC_MEM_SUSPEND_WAKE		2
+
+static int icc_mem_suspend_mode = QCOM_PCIE_ICC_MEM_SUSPEND_WAKE;
+module_param(icc_mem_suspend_mode, int, 0644);
+MODULE_PARM_DESC(icc_mem_suspend_mode,
+		 "PCIe-MEM interconnect vote in suspend: 0=disable, 1=1 kBps always, 2=1 kBps WAKE set only (default 2)");
+
 static int qcom_pcie_suspend_noirq(struct device *dev)
 {
 	struct qcom_pcie *pcie;
@@ -2346,9 +2369,25 @@ static int qcom_pcie_suspend_noirq(struct device *dev)
 		return ret;
 
 	if (pcie->pci->suspended) {
-		ret = icc_disable(pcie->icc_mem);
-		if (ret)
-			dev_err(dev, "Failed to disable PCIe-MEM interconnect path: %d\n", ret);
+		if (icc_mem_suspend_mode != QCOM_PCIE_ICC_MEM_SUSPEND_DISABLE &&
+		    pcie->icc_mem) {
+			if (icc_mem_suspend_mode == QCOM_PCIE_ICC_MEM_SUSPEND_WAKE) {
+				icc_set_tag(pcie->icc_mem, QCOM_ICC_TAG_WAKE);
+				pcie->icc_mem_wake_tag = true;
+			}
+
+			ret = icc_set_bw(pcie->icc_mem, 0, kBps_to_icc(1));
+			if (ret)
+				dev_err(dev,
+					"Failed to set bandwidth for PCIe-MEM interconnect path: %d\n",
+					ret);
+		} else {
+			ret = icc_disable(pcie->icc_mem);
+			if (ret)
+				dev_err(dev,
+					"Failed to disable PCIe-MEM interconnect path: %d\n",
+					ret);
+		}
 
 		ret = icc_disable(pcie->icc_cpu);
 		if (ret)
@@ -2412,6 +2451,11 @@ static int qcom_pcie_resume_noirq(struct device *dev)
 		if (ret) {
 			dev_err(dev, "Failed to enable CPU-PCIe interconnect path: %d\n", ret);
 			return ret;
+		}
+
+		if (pcie->icc_mem_wake_tag) {
+			icc_set_tag(pcie->icc_mem, QCOM_ICC_TAG_ALWAYS);
+			pcie->icc_mem_wake_tag = false;
 		}
 
 		ret = icc_enable(pcie->icc_mem);
