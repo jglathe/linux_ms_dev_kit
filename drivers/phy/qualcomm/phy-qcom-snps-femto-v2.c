@@ -540,6 +540,8 @@ MODULE_DEVICE_TABLE(of, qcom_snps_hsphy_of_match_table);
 static const struct dev_pm_ops qcom_snps_hsphy_pm_ops = {
 	SET_RUNTIME_PM_OPS(qcom_snps_hsphy_runtime_suspend,
 			   qcom_snps_hsphy_runtime_resume, NULL)
+	SET_SYSTEM_SLEEP_PM_OPS(pm_runtime_force_suspend,
+				pm_runtime_force_resume)
 };
 
 static void qcom_snps_hsphy_override_param_update_val(
