@@ -1296,6 +1296,7 @@ EXPORT_SYMBOL_GPL(dw_pcie_suspend_noirq);
 
 int dw_pcie_resume_noirq(struct dw_pcie *pci)
 {
+	struct pci_dev *rp;
 	int ret;
 
 	if (!pci->suspended)
@@ -1321,6 +1322,25 @@ int dw_pcie_resume_noirq(struct dw_pcie *pci)
 
 	if (pci->pp.ops->post_init)
 		pci->pp.ops->post_init(&pci->pp);
+
+	/*
+	 * On s2idle, pci_pm_resume_noirq() skips pci_restore_state() for a
+	 * Root Port left in D0 (skip_bus_pm && pm_suspend_no_platform()).
+	 * dw_pcie_setup_rc() only reinitializes a subset of the controller
+	 * registers, so restore the saved Root Port config here, before
+	 * child resume_early hooks (for example ath11k HIF MMIO) run.
+	 *
+	 * Walk the root-bus device list directly: pci_get_slot() takes
+	 * pci_bus_sem, which is unnecessary while resume_noirq keeps the
+	 * topology stable.
+	 */
+	if (pci->pp.bridge && pci->pp.bridge->bus) {
+		rp = list_first_entry_or_null(&pci->pp.bridge->bus->devices,
+					      struct pci_dev, bus_list);
+		if (rp && rp->devfn == PCI_DEVFN(0, 0) &&
+		    rp->state_saved && !rp->bridge_d3)
+			pci_restore_state(rp);
+	}
 
 	pci->suspended = false;
 
