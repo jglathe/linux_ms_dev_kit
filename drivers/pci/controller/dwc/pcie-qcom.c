@@ -35,6 +35,7 @@
 #include <linux/slab.h>
 #include <linux/types.h>
 #include <linux/units.h>
+#include <dt-bindings/interconnect/qcom,icc.h>
 
 #include "../../pci.h"
 #include "../pci-host-common.h"
@@ -275,12 +276,17 @@ struct qcom_pcie_ops {
   * @override_no_snoop: Override NO_SNOOP attribute in TLP to enable cache
   * snooping
   * @firmware_managed: Set if the Root Complex is firmware managed
+  * @icc_mem_wake_on_suspend: Keep a 1 kBps pcie-mem interconnect vote in the
+  * RPMh WAKE set during host D3cold, so the vote is dropped in SLEEP but
+  * restored on wake. Required on SC8280XP, where dropping PCI0 from the
+  * WAKE set can hang or reset the SoC on resume.
   */
 struct qcom_pcie_cfg {
 	const struct qcom_pcie_ops *ops;
 	bool override_no_snoop;
 	bool firmware_managed;
 	bool no_l0s;
+	bool icc_mem_wake_on_suspend;
 };
 
 struct qcom_pcie_perst {
@@ -1628,6 +1634,12 @@ static const struct qcom_pcie_cfg cfg_2_9_0 = {
 static const struct qcom_pcie_cfg cfg_sc8280xp = {
 	.ops = &ops_1_21_0,
 	.no_l0s = true,
+	.icc_mem_wake_on_suspend = true,
+};
+
+static const struct qcom_pcie_cfg cfg_x1e80100 = {
+	.ops = &ops_1_21_0,
+	.no_l0s = true,
 };
 
 static const struct qcom_pcie_cfg cfg_fw_managed = {
@@ -2332,6 +2344,33 @@ err_pm_runtime_put:
 	return ret;
 }
 
+/*
+ * On SC8280XP, dropping the pcie-mem interconnect vote from the RPMh WAKE
+ * set as well as the SLEEP set (icc_disable()) hangs or resets the SoC on
+ * resume: the secure firmware may access the RC on sleep exit.  Keep a
+ * 1 kBps vote tagged QCOM_ICC_TAG_WAKE so RPMh can drop PCI0/MC0/SH0 in
+ * SLEEP (allowing CX / DDR collapse) and restore them before the CPUs
+ * resume.  The same WAKE-bucket approach was described in Konrad Dybcio's
+ * 2024 RFC "PCI: qcom: properly implement RC shutdown/power up".
+ */
+static int qcom_pcie_icc_mem_suspend(struct qcom_pcie *pcie)
+{
+	if (pcie->cfg->icc_mem_wake_on_suspend && pcie->icc_mem) {
+		icc_set_tag(pcie->icc_mem, QCOM_ICC_TAG_WAKE);
+		return icc_set_bw(pcie->icc_mem, 0, kBps_to_icc(1));
+	}
+
+	return icc_disable(pcie->icc_mem);
+}
+
+static int qcom_pcie_icc_mem_resume(struct qcom_pcie *pcie)
+{
+	if (pcie->cfg->icc_mem_wake_on_suspend && pcie->icc_mem)
+		icc_set_tag(pcie->icc_mem, QCOM_ICC_TAG_ALWAYS);
+
+	return icc_enable(pcie->icc_mem);
+}
+
 static int qcom_pcie_suspend_noirq(struct device *dev)
 {
 	struct qcom_pcie *pcie;
@@ -2346,7 +2385,7 @@ static int qcom_pcie_suspend_noirq(struct device *dev)
 		return ret;
 
 	if (pcie->pci->suspended) {
-		ret = icc_disable(pcie->icc_mem);
+		ret = qcom_pcie_icc_mem_suspend(pcie);
 		if (ret)
 			dev_err(dev, "Failed to disable PCIe-MEM interconnect path: %d\n", ret);
 
@@ -2414,7 +2453,7 @@ static int qcom_pcie_resume_noirq(struct device *dev)
 			return ret;
 		}
 
-		ret = icc_enable(pcie->icc_mem);
+		ret = qcom_pcie_icc_mem_resume(pcie);
 		if (ret) {
 			dev_err(dev, "Failed to enable PCIe-MEM interconnect path: %d\n", ret);
 			goto disable_icc_cpu;
@@ -2485,7 +2524,7 @@ static const struct of_device_id qcom_pcie_match[] = {
 	{ .compatible = "qcom,pcie-sm8450-pcie0", .data = &cfg_1_9_0 },
 	{ .compatible = "qcom,pcie-sm8450-pcie1", .data = &cfg_1_9_0 },
 	{ .compatible = "qcom,pcie-sm8550", .data = &cfg_1_9_0 },
-	{ .compatible = "qcom,pcie-x1e80100", .data = &cfg_sc8280xp },
+	{ .compatible = "qcom,pcie-x1e80100", .data = &cfg_x1e80100 },
 	{ }
 };
 
