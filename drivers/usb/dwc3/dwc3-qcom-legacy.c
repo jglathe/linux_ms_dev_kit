@@ -866,6 +866,11 @@ static void dwc3_qcom_remove(struct platform_device *pdev)
 	pm_runtime_disable(dev);
 }
 
+static bool cx_drop_wakeup;
+module_param(cx_drop_wakeup, bool, 0644);
+MODULE_PARM_DESC(cx_drop_wakeup,
+		 "DEBUG: also drop the required-opps CX vote in system suspend when the controller is a wakeup source (default: no)");
+
 /*
  * The "required-opps" property of the glue node puts a CX vote on the GDSC's
  * parent domain.  genpd applies it when it attaches the device and only drops
@@ -926,7 +931,7 @@ static int __maybe_unused dwc3_qcom_pm_suspend(struct device *dev)
 	 * Keep the CX vote while the controller is armed as a wakeup source;
 	 * only drop it when the controller is going fully idle.
 	 */
-	if (!wakeup)
+	if (!wakeup || cx_drop_wakeup)
 		dwc3_qcom_drop_required_opp(qcom);
 
 	qcom->pm_suspended = true;
