@@ -11,10 +11,12 @@
 #include <linux/list.h>
 #include <linux/lockdep.h>
 #include <linux/module.h>
+#include <linux/moduleparam.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
 #include <linux/slab.h>
 #include <linux/spinlock.h>
+#include <linux/suspend.h>
 #include <linux/types.h>
 #include <linux/wait.h>
 
@@ -442,6 +444,57 @@ static int is_req_valid(struct cache_req *req)
 		req->sleep_val != req->wake_val);
 }
 
+/*
+ * DEBUG: dump the whole vote cache of this DRV at the next N rpmh_flush()
+ * calls made while a system suspend is in progress. The cache holds the
+ * latest vote for every resource Linux has written since boot: wake_val is
+ * the last ACTIVE_ONLY/WAKE_ONLY value, sleep_val the last SLEEP value
+ * (UINT_MAX = never written). Entries with sleep_val == UINT_MAX are
+ * active-only votes that stay in force while the subsystem sleeps.
+ */
+static unsigned int dump_cache_on_flush;
+module_param(dump_cache_on_flush, uint, 0644);
+MODULE_PARM_DESC(dump_cache_on_flush,
+		 "DEBUG: dump the RPMh vote cache at the next N flushes during system suspend");
+
+static const char *rpmh_dump_kind(const struct cache_req *p)
+{
+	if (p->sleep_val == UINT_MAX)
+		return "active-only";
+	if (p->wake_val == UINT_MAX)
+		return "sleep-only";
+	if (p->sleep_val == p->wake_val)
+		return "sleep==wake";
+	return "flushed";
+}
+
+static void rpmh_dump_cache(struct rpmh_ctrlr *ctrlr)
+{
+	const struct batch_cache_req *breq;
+	const struct cache_req *p;
+	int i, j, n = 0;
+
+	printk_deferred(KERN_INFO "RPMHDUMP begin %s dirty=%d\n",
+			ctrlr_to_drv(ctrlr)->name, ctrlr->dirty);
+	list_for_each_entry(p, &ctrlr->cache, list) {
+		printk_deferred(KERN_INFO "RPMHDUMP cache addr=%#07x sleep=%#x wake=%#x %s\n",
+				p->addr, p->sleep_val, p->wake_val,
+				rpmh_dump_kind(p));
+		n++;
+	}
+	list_for_each_entry(breq, &ctrlr->batch_cache, list) {
+		for (i = 0; i < breq->count; i++) {
+			const struct tcs_request *msg = &breq->rpm_msgs[i].msg;
+
+			for (j = 0; j < msg->num_cmds; j++)
+				printk_deferred(KERN_INFO "RPMHDUMP batch %s addr=%#07x data=%#x\n",
+						msg->state == RPMH_SLEEP_STATE ? "sleep" : "wake",
+						msg->cmds[j].addr, msg->cmds[j].data);
+		}
+	}
+	printk_deferred(KERN_INFO "RPMHDUMP end %d cache entries\n", n);
+}
+
 static int send_single(struct rpmh_ctrlr *ctrlr, enum rpmh_state state,
 		       u32 addr, u32 data)
 {
@@ -479,6 +532,11 @@ int rpmh_flush(struct rpmh_ctrlr *ctrlr)
 	 */
 	if (!spin_trylock(&ctrlr->cache_lock))
 		return -EBUSY;
+
+	if (dump_cache_on_flush && pm_suspend_in_progress()) {
+		dump_cache_on_flush--;
+		rpmh_dump_cache(ctrlr);
+	}
 
 	if (!ctrlr->dirty) {
 		pr_debug("Skipping flush, TCS has latest data.\n");
