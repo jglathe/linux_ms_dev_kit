@@ -25,6 +25,7 @@
 #include <linux/pci.h>
 #include <linux/pci-ecam.h>
 #include <linux/pci-pwrctrl.h>
+#include <linux/pm_domain.h>
 #include <linux/pm_opp.h>
 #include <linux/pm_runtime.h>
 #include <linux/platform_device.h>
@@ -314,6 +315,7 @@ struct qcom_pcie {
 	struct gpio_desc *reset;
 	int global_irq;
 	bool use_pm_opp;
+	unsigned int dropped_pstate;
 };
 
 #define to_qcom_pcie(x)		dev_get_drvdata((x)->dev)
@@ -2371,6 +2373,57 @@ static int qcom_pcie_icc_mem_resume(struct qcom_pcie *pcie)
 	return icc_enable(pcie->icc_mem);
 }
 
+/*
+ * Without an OPP table (use_pm_opp == false) the controller's CX vote comes
+ * from the "required-opps" property of its node, which genpd applies when it
+ * attaches the device and only drops again in genpd_runtime_suspend().  The
+ * controller is runtime active across system sleep, and genpd's system
+ * suspend path only powers the domain off without touching performance
+ * states, so the vote would be held through s2idle even though the link, PHY
+ * and clocks are all off.  Drop it once the host has been shut down and
+ * restore it before the controller is brought back up.
+ */
+static void qcom_pcie_drop_required_opp(struct qcom_pcie *pcie)
+{
+	struct device *dev = pcie->pci->dev;
+	int pstate, ret;
+
+	if (pcie->use_pm_opp)
+		return;
+
+	pstate = of_get_required_opp_performance_state(dev->of_node, 0);
+	if (pstate <= 0)
+		return;
+
+	ret = dev_pm_genpd_set_performance_state(dev, 0);
+	if (ret) {
+		dev_warn(dev, "Failed to drop required-opps vote: %d\n", ret);
+		return;
+	}
+
+	dev_dbg(dev, "dropped required-opps performance state %d\n", pstate);
+	pcie->dropped_pstate = pstate;
+}
+
+static int qcom_pcie_restore_required_opp(struct qcom_pcie *pcie)
+{
+	struct device *dev = pcie->pci->dev;
+	int ret;
+
+	if (!pcie->dropped_pstate)
+		return 0;
+
+	ret = dev_pm_genpd_set_performance_state(dev, pcie->dropped_pstate);
+	if (ret)
+		return ret;
+
+	dev_dbg(dev, "restored required-opps performance state %u\n",
+		pcie->dropped_pstate);
+	pcie->dropped_pstate = 0;
+
+	return 0;
+}
+
 static int qcom_pcie_suspend_noirq(struct device *dev)
 {
 	struct qcom_pcie *pcie;
@@ -2395,6 +2448,8 @@ static int qcom_pcie_suspend_noirq(struct device *dev)
 
 		if (pcie->use_pm_opp)
 			dev_pm_opp_set_opp(pcie->pci->dev, NULL);
+		else
+			qcom_pcie_drop_required_opp(pcie);
 	} else {
 		/*
 		 * Set minimum bandwidth required to keep data path
@@ -2443,6 +2498,12 @@ static int qcom_pcie_resume_noirq(struct device *dev)
 			ret = qcom_pcie_set_max_opp(dev);
 			if (ret) {
 				dev_err(dev, "Failed to set max OPP: %d\n", ret);
+				return ret;
+			}
+		} else {
+			ret = qcom_pcie_restore_required_opp(pcie);
+			if (ret) {
+				dev_err(dev, "Failed to restore required-opps vote: %d\n", ret);
 				return ret;
 			}
 		}
