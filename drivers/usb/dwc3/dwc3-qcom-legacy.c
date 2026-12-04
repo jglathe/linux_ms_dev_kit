@@ -16,6 +16,8 @@
 #include <linux/interconnect.h>
 #include <linux/of_platform.h>
 #include <linux/platform_device.h>
+#include <linux/pm_domain.h>
+#include <linux/pm_opp.h>
 #include <linux/phy/phy.h>
 #include <linux/usb/of.h>
 #include <linux/reset.h>
@@ -88,6 +90,7 @@ struct dwc3_qcom {
 	enum usb_dr_mode	mode;
 	bool			is_suspended;
 	bool			pm_suspended;
+	unsigned int		dropped_pstate;
 	struct icc_path		*icc_path_ddr;
 	struct icc_path		*icc_path_apps;
 };
@@ -863,6 +866,52 @@ static void dwc3_qcom_remove(struct platform_device *pdev)
 	pm_runtime_disable(dev);
 }
 
+/*
+ * The "required-opps" property of the glue node puts a CX vote on the GDSC's
+ * parent domain.  genpd applies it when it attaches the device and only drops
+ * it in genpd_runtime_suspend().  The glue is runtime-forbidden, so it enters
+ * system sleep runtime active and genpd's system suspend path, which only
+ * powers the domain off and never touches performance states, leaves the
+ * vote in place, even though all clocks and interconnect votes are gone by
+ * then.  Drop it once the glue is suspended and restore it before the clocks
+ * are enabled again.
+ */
+static void dwc3_qcom_drop_required_opp(struct dwc3_qcom *qcom)
+{
+	int pstate, ret;
+
+	pstate = of_get_required_opp_performance_state(qcom->dev->of_node, 0);
+	if (pstate <= 0)
+		return;
+
+	ret = dev_pm_genpd_set_performance_state(qcom->dev, 0);
+	if (ret) {
+		dev_warn(qcom->dev, "failed to drop required-opps vote: %d\n", ret);
+		return;
+	}
+
+	dev_dbg(qcom->dev, "dropped required-opps performance state %d\n", pstate);
+	qcom->dropped_pstate = pstate;
+}
+
+static int dwc3_qcom_restore_required_opp(struct dwc3_qcom *qcom)
+{
+	int ret;
+
+	if (!qcom->dropped_pstate)
+		return 0;
+
+	ret = dev_pm_genpd_set_performance_state(qcom->dev, qcom->dropped_pstate);
+	if (ret)
+		return ret;
+
+	dev_dbg(qcom->dev, "restored required-opps performance state %u\n",
+		qcom->dropped_pstate);
+	qcom->dropped_pstate = 0;
+
+	return 0;
+}
+
 static int __maybe_unused dwc3_qcom_pm_suspend(struct device *dev)
 {
 	struct dwc3_qcom *qcom = dev_get_drvdata(dev);
@@ -872,6 +921,13 @@ static int __maybe_unused dwc3_qcom_pm_suspend(struct device *dev)
 	ret = dwc3_qcom_suspend(qcom, wakeup);
 	if (ret)
 		return ret;
+
+	/*
+	 * Keep the CX vote while the controller is armed as a wakeup source;
+	 * only drop it when the controller is going fully idle.
+	 */
+	if (!wakeup)
+		dwc3_qcom_drop_required_opp(qcom);
 
 	qcom->pm_suspended = true;
 
@@ -883,6 +939,12 @@ static int __maybe_unused dwc3_qcom_pm_resume(struct device *dev)
 	struct dwc3_qcom *qcom = dev_get_drvdata(dev);
 	bool wakeup = device_may_wakeup(dev);
 	int ret;
+
+	ret = dwc3_qcom_restore_required_opp(qcom);
+	if (ret) {
+		dev_err(dev, "failed to restore required-opps vote: %d\n", ret);
+		return ret;
+	}
 
 	ret = dwc3_qcom_resume(qcom, wakeup);
 	if (ret)
