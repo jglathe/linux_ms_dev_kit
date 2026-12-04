@@ -3,6 +3,9 @@
 #include <linux/device.h>
 #include <linux/interrupt.h>
 #include <linux/irq.h>
+#include <linux/log2.h>
+#include <linux/moduleparam.h>
+#include <linux/sched/clock.h>
 #include <linux/slab.h>
 #include <linux/pm_runtime.h>
 #include <linux/pm_wakeirq.h>
@@ -132,6 +135,11 @@ int devm_pm_set_wake_irq(struct device *dev, int irq)
 }
 EXPORT_SYMBOL_GPL(devm_pm_set_wake_irq);
 
+static bool mask_after_hit;
+module_param(mask_after_hit, bool, 0644);
+MODULE_PARM_DESC(mask_after_hit,
+		 "DEBUG: keep an armed dedicated wake IRQ masked after its thread ran once, until disarm");
+
 /**
  * handle_threaded_wake_irq - Handler for dedicated wake-up interrupts
  * @irq: Device specific dedicated wake-up interrupt
@@ -153,11 +161,29 @@ EXPORT_SYMBOL_GPL(devm_pm_set_wake_irq);
 static irqreturn_t handle_threaded_wake_irq(int irq, void *_wirq)
 {
 	struct wake_irq *wirq = _wirq;
+	bool armed = irqd_is_wakeup_set(irq_get_irq_data(irq));
+	unsigned long hits = ++wirq->hits;
 	int res;
 
+	/* DEBUG: log the 1st, 100th, 10000th... run of the thread */
+	if (hits == 1 || hits == 100 || hits == 10000 || hits == 1000000)
+		dev_info(wirq->dev, "wake IRQ %d thread run #%lu cpu%d t=%llu us armed=%d rpm_status=%d\n",
+			 irq, hits, raw_smp_processor_id(),
+			 div_u64(local_clock(), 1000), armed,
+			 wirq->dev->power.runtime_status);
+
 	/* Maybe abort suspend? */
-	if (irqd_is_wakeup_set(irq_get_irq_data(irq))) {
+	if (armed) {
 		pm_wakeup_event(wirq->dev, 0);
+
+		/*
+		 * A level-triggered line that is still asserted fires again as
+		 * soon as the ONESHOT thread returns, and this handler does
+		 * nothing that could deassert it.  Keep it masked until
+		 * dev_pm_disarm_wake_irq().
+		 */
+		if (mask_after_hit && !xchg(&wirq->masked, 1))
+			disable_irq_nosync(irq);
 
 		return IRQ_HANDLED;
 	}
@@ -364,6 +390,7 @@ void dev_pm_arm_wake_irq(struct wake_irq *wirq)
 		return;
 
 	if (device_may_wakeup(wirq->dev)) {
+		wirq->hits = 0;
 		if (wirq->status & WAKE_IRQ_DEDICATED_ALLOCATED &&
 		    !(wirq->status & WAKE_IRQ_DEDICATED_ENABLED))
 			enable_irq(wirq->irq);
@@ -386,6 +413,14 @@ void dev_pm_disarm_wake_irq(struct wake_irq *wirq)
 
 	if (device_may_wakeup(wirq->dev)) {
 		disable_irq_wake(wirq->irq);
+
+		/* The thread no longer sees the IRQ as armed after this. */
+		synchronize_irq(wirq->irq);
+		if (xchg(&wirq->masked, 0))
+			enable_irq(wirq->irq);
+		if (wirq->hits)
+			dev_info(wirq->dev, "wake IRQ %d: %lu thread runs while armed (mask_after_hit=%d)\n",
+				 wirq->irq, wirq->hits, mask_after_hit);
 
 		if (wirq->status & WAKE_IRQ_DEDICATED_ALLOCATED &&
 		    !(wirq->status & WAKE_IRQ_DEDICATED_ENABLED))

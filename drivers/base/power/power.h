@@ -36,6 +36,8 @@ struct wake_irq {
 	unsigned int status;
 	int irq;
 	const char *name;
+	unsigned long hits;	/* DEBUG: thread runs between arm and disarm */
+	int masked;		/* DEBUG: masked by the thread until disarm */
 };
 
 extern void dev_pm_arm_wake_irq(struct wake_irq *wirq);
