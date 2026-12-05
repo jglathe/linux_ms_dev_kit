@@ -649,6 +649,10 @@
 	status = "okay";
 };
 
+&lpass_vamacro {
+	qcom,dmic-sample-rate = <2400000>;
+};
+
 &mdss {
 	status = "okay";
 };
