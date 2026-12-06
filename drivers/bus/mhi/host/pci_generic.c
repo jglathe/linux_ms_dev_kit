@@ -1552,6 +1552,7 @@ static void mhi_pci_remove(struct pci_dev *pdev)
 	if (!pdev->is_virtfn)
 		timer_delete_sync(&mhi_pdev->health_check_timer);
 	cancel_work_sync(&mhi_pdev->recovery_work);
+	mhi_pci_unignore_link_change(mhi_pdev);
 
 	if (test_and_clear_bit(MHI_PCI_DEV_STARTED, &mhi_pdev->status)) {
 		mhi_power_down(mhi_cntrl, true);
@@ -1735,8 +1736,11 @@ static int __maybe_unused mhi_pci_runtime_resume(struct device *dev)
 	pci_wake_from_d3(pdev, false);
 
 	if (!test_bit(MHI_PCI_DEV_STARTED, &mhi_pdev->status) ||
-			mhi_cntrl->ee != MHI_EE_AMSS)
-		return 0; /* Nothing to do at MHI level */
+			mhi_cntrl->ee != MHI_EE_AMSS) {
+		/* Nothing to do at MHI level */
+		mhi_pci_unignore_link_change(mhi_pdev);
+		return 0;
+	}
 
 	/* Exit M3, transition to M0 state */
 	err = mhi_pm_resume(mhi_cntrl);
@@ -1744,6 +1748,9 @@ static int __maybe_unused mhi_pci_runtime_resume(struct device *dev)
 		dev_err(&pdev->dev, "failed to resume device: %d\n", err);
 		goto err_recovery;
 	}
+
+	/* The device kept its state: nothing was lost, so the window can close */
+	mhi_pci_unignore_link_change(mhi_pdev);
 
 	/* Resume health check */
 	if (!pdev->is_virtfn)
@@ -1768,8 +1775,27 @@ err_recovery:
 
 static int  __maybe_unused mhi_pci_suspend(struct device *dev)
 {
+	struct mhi_pci_device *mhi_pdev = dev_get_drvdata(dev);
+	int ret;
+
+	/*
+	 * The host controller may power the link down in system sleep (D3cold
+	 * of the Root Port's bus), which resets the device. It then boots again
+	 * while the system resumes and reports a boot-stage identity for a
+	 * while, which pciehp takes for a replaced card. The recovery work (or
+	 * the resume path if the device kept its state) ends the window.
+	 */
+	if (!to_pci_dev(dev)->is_virtfn)
+		mhi_pci_ignore_link_change(mhi_pdev);
+
 	pm_runtime_disable(dev);
-	return mhi_pci_runtime_suspend(dev);
+	ret = mhi_pci_runtime_suspend(dev);
+	if (ret) {
+		/* The resume callbacks do not run for a failed suspend */
+		mhi_pci_unignore_link_change(mhi_pdev);
+	}
+
+	return ret;
 }
 
 static int __maybe_unused mhi_pci_resume(struct device *dev)
