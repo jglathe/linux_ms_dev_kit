@@ -1,3 +1,26 @@
+linux-qcom-x1e (7.3.3-jg-6) stonking; urgency=medium
+
+  * arm64: dts: qcom: ideapad-slim5x-oled: edp rail no longer always on [Stewings <stewings@users.noreply.github.com>]
+  * drm/msm/dp: write the Qualcomm source OUI before eDP link bring-up [Grok Bot <grokbot@invalid>]
+  * clocksource/drivers/arm_arch_timer: unify EL1/EL2 idle park [Grok Bot <grokbot@invalid>]
+  * clocksource/drivers/arm_arch_timer: add qcom,sc8280xp to idle deadline quirk [Grok Bot <grokbot@invalid>]
+  * clk: qcom: gcc-sc8280xp: Allow PCIe GDSCs to power off
+  * PCI: dwc: Allow host D3cold when the Root Port is held in D0
+  * PCI: qcom: Keep a WAKE-only icc_mem vote in suspend on SC8280XP
+  * phy: qcom: snps-femto-v2: Gate the ref clock in runtime suspend
+  * phy: qcom: Force USB PHY runtime suspend during system sleep
+  * dt-bindings: embedded-controller: Add Lenovo ThinkPad X13s EC [Clover <alex@ironrobin.net>]
+  * platform: arm64: Add Lenovo ThinkPad X13s EC driver [Clover <alex@ironrobin.net>]
+  * arm64: dts: qcom: sc8280xp-x13s: Add embedded controller [Clover <alex@ironrobin.net>]
+  * interconnect: qcom: sc8280xp: Keep CN1 and PCI0 alive in the wake set [Xilin Wu <sophon@radxa.com>]
+  * PCI: hotplug: Export pci_hp_ignore_link_change() and pci_hp_unignore_link_change() [Cody McGinnis <brainwart@gmail.com>]
+  * PCI: pciehp: Don't disconnect a device whose driver expects link changes on resume [Cody McGinnis <brainwart@gmail.com>]
+  * bus: mhi: host: pci_generic: keep the hotplug port off the device during hibernation [Cody McGinnis <brainwart@gmail.com>]
+  * bus: mhi: host: pci_generic: also keep the hotplug port off the device in system suspend [Grok Bot <grok-bot@localhost>]
+  * drm/msm/dpu: lower the core clock on runtime suspend [Anthony Ruhier <aruhier@mailbox.org>]
+
+ -- Jens Glathe <jens.glathe@oldschoololutions.biz>  Tue, 08 Dec 2026 22:28:10 +0100
+
 linux-qcom-x1e (7.3.3-jg-5) stonking; urgency=medium
 
   * soc: qcom: aoss: Fix the prevent_aoss_sleep message [Birk Skyum <birk.skyum@pm.me>]
