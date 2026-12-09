@@ -436,28 +436,19 @@ dtb-$(CONFIG_ARCH_QCOM)	+= talos-evk-lvds-auo,g133han01.dtb
 dtb-$(CONFIG_ARCH_QCOM)	+= x1-el2.dtbo
 DTC_FLAGS_x1-el2 := -Wno-avoid_default_addr_size
 
-# System sleep overlays (x1-sleep.dtbo, x1p-sleep.dtbo) at EL1 and EL2. Like
-# the -el2 DTBs, <board>.dtb becomes a composite: the board .dts is built as
-# the interim <board>-base.dtb (not in dtb-y, so not installed) and
-# <board>.dtb = <board>-base.dtb + x1[p]-sleep.dtbo keeps its name.
-$(obj)/%-base.dtb: $(obj)/%.dts FORCE
-	$(call if_changed_dep,dtc)
-
 x126100-lenovo-ideapad-slim3-el2-dtbs := x126100-lenovo-ideapad-slim3.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x126100-lenovo-ideapad-slim3.dtb x126100-lenovo-ideapad-slim3-el2.dtb
 x1e001de-devkit-el2-dtbs	:= x1e001de-devkit.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1e001de-devkit.dtb x1e001de-devkit-el2.dtb
 x1e001de-devkit-jg-el2-dtbs := x1e001de-devkit-jg.dtb  x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1e001de-devkit-jg.dtb x1e001de-devkit-jg-el2.dtb
-x1e78100-lenovo-thinkpad-t14s-dtbs	:= x1e78100-lenovo-thinkpad-t14s-base.dtb x1-sleep.dtbo
-x1e78100-lenovo-thinkpad-t14s-el2-dtbs	:= x1e78100-lenovo-thinkpad-t14s-base.dtb x1-el2.dtbo x1-sleep.dtbo x1-el2-sleep.dtbo
+x1e78100-lenovo-thinkpad-t14s-el2-dtbs	:= x1e78100-lenovo-thinkpad-t14s.dtb x1-el2.dtbo x1-el2-sleep.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1e78100-lenovo-thinkpad-t14s.dtb x1e78100-lenovo-thinkpad-t14s-el2.dtb
-x1e78100-lenovo-thinkpad-t14s-oled-dtbs	:= x1e78100-lenovo-thinkpad-t14s-oled-base.dtb x1-sleep.dtbo
-x1e78100-lenovo-thinkpad-t14s-oled-el2-dtbs	:= x1e78100-lenovo-thinkpad-t14s-oled-base.dtb x1-el2.dtbo x1-sleep.dtbo x1-el2-sleep.dtbo
+x1e78100-lenovo-thinkpad-t14s-oled-el2-dtbs	:= x1e78100-lenovo-thinkpad-t14s-oled.dtb x1-el2.dtbo x1-el2-sleep.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1e78100-lenovo-thinkpad-t14s-oled.dtb x1e78100-lenovo-thinkpad-t14s-oled-el2.dtb
 x1e80100-asus-vivobook-s15-el2-dtbs	:= x1e80100-asus-vivobook-s15.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1e80100-asus-vivobook-s15.dtb x1e80100-asus-vivobook-s15-el2.dtb
-x1e80100-asus-zenbook-a14-el2-dtbs	:= x1e80100-asus-zenbook-a14.dtb x1-el2.dtbo x1-sleep.dtbo x1-el2-sleep.dtbo
+x1e80100-asus-zenbook-a14-el2-dtbs	:= x1e80100-asus-zenbook-a14.dtb x1-el2.dtbo x1-el2-sleep.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1e80100-asus-zenbook-a14.dtb x1e80100-asus-zenbook-a14-el2.dtb
 x1e80100-crd-el2-dtbs	:= x1e80100-crd.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1e80100-crd.dtb x1e80100-crd-el2.dtb
@@ -507,11 +498,9 @@ x1p42100-hp-omnibook-x14-el2-dtbs := x1p42100-hp-omnibook-x14.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1p42100-hp-omnibook-x14.dtb x1p42100-hp-omnibook-x14-el2.dtb
 x1p42100-lenovo-ideapad-5-2in1-el2-dtbs := x1p42100-lenovo-ideapad-5-2in1.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1p42100-lenovo-ideapad-5-2in1.dtb x1p42100-lenovo-ideapad-5-2in1-el2.dtb
-x1p42100-lenovo-ideapad-slim5x-lcd-dtbs := x1p42100-lenovo-ideapad-slim5x-lcd-base.dtb x1p-sleep.dtbo
-x1p42100-lenovo-ideapad-slim5x-lcd-el2-dtbs := x1p42100-lenovo-ideapad-slim5x-lcd-base.dtb x1-el2.dtbo x1p-sleep.dtbo x1-el2-sleep.dtbo
+x1p42100-lenovo-ideapad-slim5x-lcd-el2-dtbs := x1p42100-lenovo-ideapad-slim5x-lcd.dtb x1-el2.dtbo x1-el2-sleep.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1p42100-lenovo-ideapad-slim5x-lcd.dtb x1p42100-lenovo-ideapad-slim5x-lcd-el2.dtb
-x1p42100-lenovo-ideapad-slim5x-oled-dtbs := x1p42100-lenovo-ideapad-slim5x-oled-base.dtb x1p-sleep.dtbo
-x1p42100-lenovo-ideapad-slim5x-oled-el2-dtbs := x1p42100-lenovo-ideapad-slim5x-oled-base.dtb x1-el2.dtbo x1p-sleep.dtbo x1-el2-sleep.dtbo
+x1p42100-lenovo-ideapad-slim5x-oled-el2-dtbs := x1p42100-lenovo-ideapad-slim5x-oled.dtb x1-el2.dtbo x1-el2-sleep.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1p42100-lenovo-ideapad-slim5x-oled.dtb x1p42100-lenovo-ideapad-slim5x-oled-el2.dtb
 x1p42100-lenovo-thinkbook-16-el2-dtbs	:= x1p42100-lenovo-thinkbook-16.dtb x1-el2.dtbo
 dtb-$(CONFIG_ARCH_QCOM)	+= x1p42100-lenovo-thinkbook-16.dtb x1p42100-lenovo-thinkbook-16-el2.dtb

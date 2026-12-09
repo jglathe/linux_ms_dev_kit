@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: BSD-3-Clause
 /*
  * Hamoa and Purwa (X1E/X1P) system sleep states for EL2, see
- * jglathe/linux_ms_dev_kit#102. Apply on top of x1-el2.dtbo and
- * x1-sleep.dtbo (Hamoa) or x1p-sleep.dtbo (Purwa).
+ * jglathe/linux_ms_dev_kit#102. Apply on top of x1-el2.dtbo.
  *
  * - SS1 (0x02000154, ACPI \_SB.SYSM _LPI "platform.SS1") for runtime idle.
  * - DRIPS (domain_ss3) only from system suspend; from runtime idle it hangs
  *   the SoC after the first s2idle.
  *
- * CL5 for system suspend is not EL2 specific and lives in x1-sleep.dtso
- * and x1p-sleep.dtso.
+ * CL5 for system suspend is not EL2 specific and lives in hamoa.dtsi.
  *
  * Needs the genpd "system-state" support (domain-idle-state binding).
  */
