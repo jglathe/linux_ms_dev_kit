@@ -298,12 +298,17 @@
 				min-residency-us = <2500>;
 			};
 
+			/*
+			 * CL5 entered from runtime idle can reset X1 SoCs (DC ZVA
+			 * issue), so only use it for system suspend.
+			 */
 			cluster_cl5: cluster-sleep-1 {
 				compatible = "domain-idle-state";
 				arm,psci-suspend-param = <0x01000054>;
 				entry-latency-us = <2000>;
 				exit-latency-us = <2000>;
 				min-residency-us = <7000>;
+				system-state;
 			};
 
 			domain_ss3: domain-sleep-0 {
@@ -453,19 +458,19 @@
 
 		cluster_pd0: power-domain-cpu-cluster0 {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&cluster_cl4>;
+			domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
 			power-domains = <&system_pd>;
 		};
 
 		cluster_pd1: power-domain-cpu-cluster1 {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&cluster_cl4>;
+			domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
 			power-domains = <&system_pd>;
 		};
 
 		cluster_pd2: power-domain-cpu-cluster2 {
 			#power-domain-cells = <0>;
-			domain-idle-states = <&cluster_cl4>;
+			domain-idle-states = <&cluster_cl4>, <&cluster_cl5>;
 			power-domains = <&system_pd>;
 		};
 
