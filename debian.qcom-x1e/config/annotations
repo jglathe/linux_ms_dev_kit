@@ -1293,6 +1293,7 @@ CONFIG_ARM64_ERRATUM_2441009                    policy<{'arm64': 'y'}>
 CONFIG_ARM64_ERRATUM_2457168                    policy<{'arm64': 'y'}>
 CONFIG_ARM64_ERRATUM_2645198                    policy<{'arm64': 'y'}>
 CONFIG_ARM64_ERRATUM_2658417                    policy<{'arm64': 'y'}>
+CONFIG_ARM64_ERRATUM_2738461                    policy<{'arm64': 'y'}>
 CONFIG_ARM64_ERRATUM_2966298                    policy<{'arm64': 'y'}>
 CONFIG_ARM64_ERRATUM_3117295                    policy<{'arm64': 'y'}>
 CONFIG_ARM64_ERRATUM_3194386                    policy<{'arm64': 'y'}>
@@ -1335,6 +1336,7 @@ CONFIG_ARM64_VA_BITS                            policy<{'arm64': '48'}>
 CONFIG_ARM64_VA_BITS_39                         policy<{'arm64': 'n'}>
 CONFIG_ARM64_VA_BITS_52                         policy<{'arm64': 'n'}>
 CONFIG_ARM64_WORKAROUND_BROKEN_AMU_CONSTCNT     policy<{'arm64': 'y'}>
+CONFIG_ARM64_WORKAROUND_BROKEN_AMU_CORECNT      policy<{'arm64': 'y'}>
 CONFIG_ARM64_WORKAROUND_CLEAN_CACHE             policy<{'arm64': 'y'}>
 CONFIG_ARM64_WORKAROUND_DISABLE_CNP             policy<{'arm64': 'y'}>
 CONFIG_ARM64_WORKAROUND_REPEAT_TLBI_SYNC        policy<{'arm64': 'y'}>
@@ -3392,6 +3394,7 @@ CONFIG_DRM_AMDGPU_USERPTR                       policy<{'arm64': 'y'}>
 CONFIG_DRM_AMDGPU_WERROR                        policy<{'arm64': 'n'}>
 CONFIG_DRM_AMD_ACP                              policy<{'arm64': 'y'}>
 CONFIG_DRM_AMD_DC                               policy<{'arm64': 'y'}>
+CONFIG_DRM_AMD_DC_DCE                           policy<{'arm64': 'y'}>
 CONFIG_DRM_AMD_DC_FP                            policy<{'arm64': 'y'}>
 CONFIG_DRM_AMD_DC_SI                            policy<{'arm64': 'y'}>
 CONFIG_DRM_AMD_ISP                              policy<{'arm64': 'y'}>
@@ -4895,6 +4898,7 @@ CONFIG_HAVE_DYNAMIC_FTRACE_WITH_CALL_OPS        policy<{'arm64': 'y'}>
 CONFIG_HAVE_DYNAMIC_FTRACE_WITH_DIRECT_CALLS    policy<{'arm64': 'y'}>
 CONFIG_HAVE_EBPF_JIT                            policy<{'arm64': 'y'}>
 CONFIG_HAVE_EFFICIENT_UNALIGNED_ACCESS          policy<{'arm64': 'y'}>
+CONFIG_HAVE_EXIT_THREAD                         policy<{'arm64': 'y'}>
 CONFIG_HAVE_EXTRA_IPI_TRACEPOINTS               policy<{'arm64': 'y'}>
 CONFIG_HAVE_FTRACE_GRAPH_FUNC                   policy<{'arm64': 'y'}>
 CONFIG_HAVE_FUNCTION_ARG_ACCESS_API             policy<{'arm64': 'y'}>
@@ -5723,7 +5727,6 @@ CONFIG_INTEL_MEI_PXP                            policy<{'arm64': 'n'}>
 CONFIG_INTEL_MEI_TXE                            policy<{'arm64': 'm'}>
 CONFIG_INTEL_MEI_VSC                            policy<{'arm64': 'm'}>
 CONFIG_INTEL_MEI_VSC_HW                         policy<{'arm64': 'm'}>
-CONFIG_INTEL_SSEI                               policy<{'arm64': 'm'}>
 CONFIG_INTEL_STRATIX10_RSU                      policy<{'arm64': 'm'}>
 CONFIG_INTEL_STRATIX10_SERVICE                  policy<{'arm64': 'm'}>
 CONFIG_INTEL_TH                                 policy<{'arm64': 'm'}>
@@ -8673,7 +8676,6 @@ CONFIG_PHY_FSL_LYNX_10G                         policy<{'arm64': 'm'}>
 CONFIG_PHY_FSL_LYNX_28G                         policy<{'arm64': 'm'}>
 CONFIG_PHY_FSL_LYNX_CORE                        policy<{'arm64': 'm'}>
 CONFIG_PHY_FSL_SAMSUNG_HDMI_PHY                 policy<{'arm64': 'm'}>
-CONFIG_PHY_GOOGLE_USB                           policy<{'arm64': 'm'}>
 CONFIG_PHY_HI3660_USB                           policy<{'arm64': 'm'}>
 CONFIG_PHY_HI3670_PCIE                          policy<{'arm64': 'm'}>
 CONFIG_PHY_HI3670_USB                           policy<{'arm64': 'm'}>
@@ -10287,7 +10289,6 @@ CONFIG_SATA_AHCI_SEATTLE                        policy<{'arm64': 'm'}>
 CONFIG_SATA_DWC                                 policy<{'arm64': 'm'}>
 CONFIG_SATA_DWC_OLD_DMA                         policy<{'arm64': 'y'}>
 CONFIG_SATA_HOST                                policy<{'arm64': 'y'}>
-CONFIG_SATA_INIC162X                            policy<{'arm64': 'm'}>
 CONFIG_SATA_MOBILE_LPM_POLICY                   policy<{'arm64': '3'}>
 CONFIG_SATA_MV                                  policy<{'arm64': 'm'}>
 CONFIG_SATA_NV                                  policy<{'arm64': 'm'}>
