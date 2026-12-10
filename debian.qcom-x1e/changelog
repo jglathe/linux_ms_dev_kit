@@ -1,3 +1,10 @@
+linux-qcom-x1e (7.3.8-jg-0) stonking; urgency=medium
+
+  * rebase the whole stack onto v7.3.8
+  * arm64: dts: qcom: hamoa: Use CL5 for system suspend only
+
+ -- Jens Glathe <jens.glathe@oldschoololutions.biz>  Wed, 09 Dec 2026 16:34:45 +0100
+
 linux-qcom-x1e (7.3.3-jg-6) stonking; urgency=medium
 
   * arm64: dts: qcom: ideapad-slim5x-oled: edp rail no longer always on [Stewings <stewings@users.noreply.github.com>]
