@@ -2598,6 +2598,7 @@ struct qmp_combo {
 	struct phy_configure_opts_dp dp_opts;
 	unsigned int dp_init_count;
 	bool pm_skip_force;
+	bool clks_gated;
 	bool dp_powered_on;
 
 	struct clk_fixed_rate pipe_clk_fixed;
@@ -4050,6 +4051,8 @@ static int qmp_combo_com_init(struct qmp_combo *qmp, bool force)
 		goto err_disable_clocks;
 	}
 
+	qmp->clks_gated = false;
+
 	qphy_setbits(com, QPHY_V3_DP_COM_POWER_DOWN_CTRL, SW_PWRDN);
 
 	/* override hardware control for reset of qmp phy */
@@ -4117,6 +4120,8 @@ err_disable_regulators:
 err_decrement_count:
 	if (!force)
 		qmp->init_count--;
+	else
+		qmp->clks_gated = true;	/* still held, but the clocks are off */
 
 	return ret;
 }
@@ -4130,8 +4135,12 @@ static int qmp_combo_com_exit(struct qmp_combo *qmp, bool force)
 
 	reset_control_bulk_assert(cfg->num_resets, qmp->resets);
 
-	clk_disable_unprepare(qmp->pipe_clk);
-	clk_bulk_disable_unprepare(qmp->num_clks, qmp->clks);
+	/* Runtime suspend may already have released the clocks */
+	if (!qmp->clks_gated) {
+		clk_disable_unprepare(qmp->pipe_clk);
+		clk_bulk_disable_unprepare(qmp->num_clks, qmp->clks);
+	}
+	qmp->clks_gated = false;
 
 	regulator_bulk_disable(cfg->num_vregs, qmp->vregs);
 
@@ -4418,8 +4427,8 @@ static int __maybe_unused qmp_combo_runtime_suspend(struct device *dev)
 
 	dev_vdbg(dev, "Suspending QMP phy, mode:%d\n", qmp->phy_mode);
 
-	if (!qmp->init_count) {
-		dev_vdbg(dev, "PHY not initialized, bailing out\n");
+	if (!qmp->init_count || qmp->clks_gated) {
+		dev_vdbg(dev, "PHY not initialized or already suspended, bailing out\n");
 		return 0;
 	}
 
@@ -4427,6 +4436,7 @@ static int __maybe_unused qmp_combo_runtime_suspend(struct device *dev)
 
 	clk_disable_unprepare(qmp->pipe_clk);
 	clk_bulk_disable_unprepare(qmp->num_clks, qmp->clks);
+	qmp->clks_gated = true;
 
 	return 0;
 }
@@ -4438,8 +4448,8 @@ static int __maybe_unused qmp_combo_runtime_resume(struct device *dev)
 
 	dev_vdbg(dev, "Resuming QMP phy, mode:%d\n", qmp->phy_mode);
 
-	if (!qmp->init_count) {
-		dev_vdbg(dev, "PHY not initialized, bailing out\n");
+	if (!qmp->init_count || !qmp->clks_gated) {
+		dev_vdbg(dev, "PHY not initialized or not suspended, bailing out\n");
 		return 0;
 	}
 
@@ -4455,6 +4465,7 @@ static int __maybe_unused qmp_combo_runtime_resume(struct device *dev)
 	}
 
 	qmp_combo_disable_autonomous_mode(qmp);
+	qmp->clks_gated = false;
 
 	return 0;
 }
