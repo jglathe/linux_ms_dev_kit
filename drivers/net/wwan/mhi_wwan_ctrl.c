@@ -50,6 +50,14 @@ static void mhi_wwan_rx_budget_inc(struct mhi_wwan_dev *mhiwwan)
 	spin_unlock_bh(&mhiwwan->rx_lock);
 }
 
+/* Give back the budget of a buffer that was never queued, do not refill */
+static void mhi_wwan_rx_budget_restore(struct mhi_wwan_dev *mhiwwan)
+{
+	spin_lock_bh(&mhiwwan->rx_lock);
+	mhiwwan->rx_budget++;
+	spin_unlock_bh(&mhiwwan->rx_lock);
+}
+
 /* Decrement RX budget if non-zero and return true on success */
 static bool mhi_wwan_rx_budget_dec(struct mhi_wwan_dev *mhiwwan)
 {
@@ -97,7 +105,15 @@ static void mhi_wwan_ctrl_refill_work(struct work_struct *work)
 
 		if (mhi_queue_skb(mhi_dev, DMA_FROM_DEVICE, skb, mhiwwan->mtu, MHI_EOT)) {
 			dev_err(&mhi_dev->dev, "Failed to queue buffer\n");
+
+			/* The buffer never reached the device. Freeing it with
+			 * the destructor set would schedule the refill again,
+			 * which fails the same way and keeps looping until the
+			 * port goes away (e.g. while the device recovers).
+			 */
+			skb->destructor = NULL;
 			kfree_skb(skb);
+			mhi_wwan_rx_budget_restore(mhiwwan);
 			break;
 		}
 	}
