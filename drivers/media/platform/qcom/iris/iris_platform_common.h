@@ -297,6 +297,12 @@ struct iris_platform_data {
 	 * supporting both firmware kinds.
 	 */
 	const struct iris_firmware_desc *firmware_desc;
+	/*
+	 * Optional HFI Gen2 alternative to @firmware_desc. Only used when the
+	 * firmware is loaded without TZ and the DT "firmware-name" names this
+	 * image, see iris_select_firmware_desc().
+	 */
+	const struct iris_firmware_desc *firmware_desc_gen2;
 
 	const struct vpu_ops *vpu_ops;
 	const struct icc_info *icc_tbl;
