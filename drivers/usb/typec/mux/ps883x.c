@@ -552,8 +552,7 @@ err_switch_unregister:
 err_clk_disable:
 	clk_disable_unprepare(retimer->xo_clk);
 err_vregs_disable:
-	gpiod_set_value(retimer->reset_gpio, 1);
-	ps883x_disable_vregs(retimer);
+	ps883x_reset(retimer);
 err_mux_put:
 	typec_mux_put(retimer->typec_mux);
 err_switch_put:
@@ -573,7 +572,9 @@ static void ps883x_retimer_remove(struct i2c_client *client)
 
 	clk_disable_unprepare(retimer->xo_clk);
 
-	ps883x_disable_vregs(retimer);
+	/* Already disabled by ps883x_reset() if the retimer is powered off */
+	if (!retimer->in_reset)
+		ps883x_disable_vregs(retimer);
 
 	typec_mux_put(retimer->typec_mux);
 	typec_switch_put(retimer->typec_switch);
