@@ -150,26 +150,10 @@
 		};
 	};
 
-	vreg_nvme1_3p3: regulator-nvme1-3p3 {
+	vreg_nvme_3p3: regulator-nvme-3p3 {
 		compatible = "regulator-fixed";
 
-		regulator-name = "VREG_NVME1_3P3";
-		regulator-min-microvolt = <3300000>;
-		regulator-max-microvolt = <3300000>;
-
-		gpio = <&tlmm 18 GPIO_ACTIVE_HIGH>;
-		enable-active-high;
-
-		pinctrl-0 = <&nvme_reg_en>;
-		pinctrl-names = "default";
-
-		regulator-boot-on;
-	};
-
-	vreg_nvme2_3p3: regulator-nvme2-3p3 {
-		compatible = "regulator-fixed";
-
-		regulator-name = "VREG_NVME2_3P3";
+		regulator-name = "VREG_NVME_3P3";
 		regulator-min-microvolt = <3300000>;
 		regulator-max-microvolt = <3300000>;
 
@@ -697,7 +681,7 @@
 	pinctrl-0 = <&pcie3_default>;
 	pinctrl-names = "default";
 
-	vddpe-3v3-supply = <&vreg_nvme2_3p3>;
+	vddpe-3v3-supply = <&vreg_nvme_3p3>;
 
 	status = "okay";
 };
@@ -768,7 +752,7 @@
 };
 
 &pcie6a {
-	vddpe-3v3-supply = <&vreg_nvme1_3p3>;
+	vddpe-3v3-supply = <&vreg_nvme_3p3>;
 
 	pinctrl-0 = <&pcie6a_default>;
 	pinctrl-names = "default";
