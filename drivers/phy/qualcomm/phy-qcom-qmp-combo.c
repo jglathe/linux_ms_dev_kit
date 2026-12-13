@@ -2599,6 +2599,7 @@ struct qmp_combo {
 	unsigned int dp_init_count;
 	bool pm_skip_force;
 	bool clks_gated;
+	bool typec_detached;
 	bool dp_powered_on;
 
 	struct clk_fixed_rate pipe_clk_fixed;
@@ -4447,7 +4448,14 @@ static int __maybe_unused qmp_combo_runtime_suspend(struct device *dev)
 		return 0;
 	}
 
-	qmp_combo_enable_autonomous_mode(qmp);
+	/*
+	 * Autonomous mode is for waking up on activity of an attached partner.
+	 * With nothing attached its receiver detection still fires, and the
+	 * resulting ss_phy_irq aborts system suspend. Plug detection on such a
+	 * port is done over CC by the Type-C stack, so leave it off.
+	 */
+	if (!qmp->typec_detached)
+		qmp_combo_enable_autonomous_mode(qmp);
 
 	clk_disable_unprepare(qmp->pipe_clk);
 	clk_bulk_disable_unprepare(qmp->num_clks, qmp->clks);
@@ -4834,6 +4842,8 @@ static int qmp_combo_typec_switch_set(struct typec_switch_dev *sw,
 
 	/* print out call parameter */
 	printk(KERN_INFO "%s: qmp_combo_switch_set() enter new_orientation=%d, altmode=%d, orientation=%d\n", dev_name(&sw->dev),orientation,qmp->dp_powered_on,qmp->orientation);
+
+	qmp->typec_detached = orientation == TYPEC_ORIENTATION_NONE;
 
 	if (orientation == qmp->orientation || orientation == TYPEC_ORIENTATION_NONE)
 		return 0;
