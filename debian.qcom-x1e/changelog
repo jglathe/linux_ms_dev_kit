@@ -2,8 +2,24 @@ linux-qcom-x1e (7.3.8-jg-0) stonking; urgency=medium
 
   * rebase the whole stack onto v7.3.8
   * arm64: dts: qcom: hamoa: Use CL5 for system suspend only
+  * PCI: host-common: Fix early bus-walk exit in d3cold_possible() [Krishna Chaitanya Chundru <krishna.chundru@oss.qualcomm.com>]
+  * PCI: qcom: Skip ASPM enablement walk on resume [Krishna Chaitanya Chundru <krishna.chundru@oss.qualcomm.com>]
+  * PCI: host-common: Ignore bridges when looking for wakeup devices [Xilin Wu <sophon@radxa.com>]
+  * PCI: qcom: Resume the controllers asynchronously [Xilin Wu <sophon@radxa.com>]
+  * TEST: arm64: dts: qcom: sc8280xp-x13s: keep L9D always on
+  * dt-bindings: interrupt-controller: qcom,pdc: Document Purwa PDC [Maulik Shah <maulik.shah@oss.qualcomm.com>]
+  * irqchip/qcom-pdc: Add purwa compatible for PDC secondary mode [Maulik Shah <maulik.shah@oss.qualcomm.com>]
+  * clk: qcom: camcc-sc8280xp: Use clk_rcg2_shared_ops for RCGs
+  * net: wwan: mhi_wwan_ctrl: Don't reschedule RX refill when queueing fails
+  * phy: qcom: qmp-combo: Don't drop init_count on a failed forced com_init
+  * phy: qcom: qmp-combo: Drop stale pipe_clk disable from usb_power_on() error path
+  * phy: qcom: qmp-combo: Track the runtime suspend clock gating state
+  * usb: typec: mux: ps883x: Clear the connection status after power-up [Ramon Jesus Miranda <ramonjesusmiranda@gmail.com>]
+  * arm64: dts: qcom: sc8280xp: Use a single Iris IOMMU domain for HFI Gen1
+  * usb: typec: mux: ps883x: Don't reset a retimer configured by firmware
+  * usb: typec: mux: ps883x: Fix unbalanced regulator disable on cleanup
 
- -- Jens Glathe <jens.glathe@oldschoololutions.biz>  Wed, 09 Dec 2026 16:34:45 +0100
+ -- Jens Glathe <jens.glathe@oldschoololutions.biz>  Sat, 12 Dec 2026 21:50:14 +0100
 
 linux-qcom-x1e (7.3.3-jg-6) stonking; urgency=medium
 
