@@ -359,6 +359,16 @@ static int ps883x_sw_set(struct typec_switch_dev *sw,
 		if (retimer->in_reset)
 			return 0;
 
+		/*
+		 * Nothing is connected. This also powers off a retimer the
+		 * firmware left configured for an empty port, as no mode
+		 * switch event follows in that case.
+		 */
+		if (orientation == TYPEC_ORIENTATION_NONE) {
+			ps883x_reset(retimer);
+			return 0;
+		}
+
 		ret = regmap_assign_bits(retimer->regmap, REG_USB_PORT_CONN_STATUS_0,
 					 CONN_STATUS_0_ORIENTATION_REVERSED,
 					 orientation == TYPEC_ORIENTATION_REVERSE);
@@ -503,6 +513,13 @@ static int ps883x_retimer_probe(struct i2c_client *client)
 	if (regmap_test_bits(retimer->regmap, REG_USB_PORT_CONN_STATUS_0,
 			     CONN_STATUS_0_CONNECTION_PRESENT) == 1) {
 		gpiod_direction_output(retimer->reset_gpio, 0);
+
+		/* Track the orientation the firmware configured */
+		if (regmap_test_bits(retimer->regmap, REG_USB_PORT_CONN_STATUS_0,
+				     CONN_STATUS_0_ORIENTATION_REVERSED) == 1)
+			retimer->orientation = TYPEC_ORIENTATION_REVERSE;
+		else
+			retimer->orientation = TYPEC_ORIENTATION_NORMAL;
 	} else {
 		gpiod_direction_output(retimer->reset_gpio, 1);
 
@@ -517,10 +534,10 @@ static int ps883x_retimer_probe(struct i2c_client *client)
 				ret = -EIO;
 			goto err_clk_disable;
 		}
-	}
 
-	/* Keep the retimer in reset until a Type-C notification comes */
-	ps883x_reset(retimer);
+		/* Keep the retimer in reset until a Type-C notification comes */
+		ps883x_reset(retimer);
+	}
 
 	sw_desc.drvdata = retimer;
 	sw_desc.fwnode = dev_fwnode(dev);
