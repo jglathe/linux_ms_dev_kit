@@ -269,23 +269,6 @@
 		regulator-always-on;
 	};
 
-	vreg_pcie3_nvme: regulator-pcie3-nvme {
-		compatible = "regulator-fixed";
-
-		regulator-name = "VREG_PCIE3_NVME_3P3";
-		regulator-min-microvolt = <3300000>;
-		regulator-max-microvolt = <3300000>;
-
-		gpio = <&tlmm 18 GPIO_ACTIVE_HIGH>;
-		enable-active-high;
-
-		pinctrl-0 = <&nvme_reg_en>;
-		pinctrl-names = "default";
-
-		regulator-boot-on;
-		regulator-always-on;
-	};
-
 	vreg_wcn_0p95: regulator-wcn-0p95 {
 		compatible = "regulator-fixed";
 
@@ -1095,7 +1078,7 @@
 	pinctrl-0 = <&pcie3_default>;
 	pinctrl-names = "default";
 
-	vddpe-3v3-supply = <&vreg_pcie3_nvme>;
+	vddpe-3v3-supply = <&vreg_nvme>;
 
 	status = "okay";
 };
