@@ -266,7 +266,6 @@
 		pinctrl-names = "default";
 
 		regulator-boot-on;
-		regulator-always-on;
 	};
 
 	vreg_wcn_0p95: regulator-wcn-0p95 {
