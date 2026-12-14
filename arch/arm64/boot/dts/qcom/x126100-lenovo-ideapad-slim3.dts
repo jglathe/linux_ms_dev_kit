@@ -1017,7 +1017,7 @@
 };
 
 &lpass_tlmm {
-	spkr_01_sd_n_active: spkr-01-sd-n-active-state {
+	left_spkr_sd_n_active: left-spkr-sd-n-active-state {
 		pins = "gpio12";
 		function = "gpio";
 		drive-strength = <16>;
@@ -1297,7 +1297,7 @@
 &swr0 {
 	status = "okay";
 
-	pinctrl-0 = <&wsa_swr_active>, <&spkr_01_sd_n_active>, <&right_spkr_sd_n_active>;
+	pinctrl-0 = <&wsa_swr_active>, <&left_spkr_sd_n_active>, <&right_spkr_sd_n_active>;
 	pinctrl-names = "default";
 
 	/* WSA8845, Left Speaker */
