@@ -871,20 +871,6 @@
 		pinctrl-names = "default";
 	};
 
-	eusb9_repeater: redriver@4b {
-		compatible = "nxp,ptn3222";
-		reg = <0x4b>;
-		#phy-cells = <0>;
-
-		vdd3v3-supply = <&vreg_l13b_3p0>;
-		vdd1v8-supply = <&vreg_l4b_1p8>;
-
-		reset-gpios = <&tlmm 9 GPIO_ACTIVE_LOW>;
-
-		pinctrl-0 = <&eusb9_reset_n>;
-		pinctrl-names = "default";
-	};
-
 	eusb6_repeater: redriver@4f {
 		compatible = "nxp,ptn3222";
 		reg = <0x4f>;
@@ -1366,14 +1352,6 @@
 
 	eusb6_reset_n: eusb6-reset-n-state {
 		pins = "gpio184";
-		function = "gpio";
-		drive-strength = <2>;
-		bias-disable;
-		output-low;
-	};
-
-	eusb9_reset_n: eusb9-reset-n-state {
-		pins = "gpio9";
 		function = "gpio";
 		drive-strength = <2>;
 		bias-disable;
