@@ -630,9 +630,9 @@
 		pinctrl-names = "default";
 	};
 
-	eusb6_repeater: redriver@4f {
+	eusb6_repeater: redriver@4b {
 		compatible = "nxp,ptn3222";
-		reg = <0x4f>;
+		reg = <0x4b>;
 		#phy-cells = <0>;
 
 		vdd3v3-supply = <&vreg_l13b>;
