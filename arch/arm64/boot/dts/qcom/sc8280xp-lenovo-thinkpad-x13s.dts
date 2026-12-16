@@ -955,8 +955,6 @@
 
 		pinctrl-names = "default";
 		pinctrl-0 = <&kybd_default>;
-
-		wakeup-source;
 	};
 };
 
