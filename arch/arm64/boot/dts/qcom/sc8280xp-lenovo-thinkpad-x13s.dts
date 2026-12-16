@@ -1484,6 +1484,7 @@
 };
 
 &usb_2 {
+	/delete-property/ wakeup-source;
 	status = "okay";
 };
 
