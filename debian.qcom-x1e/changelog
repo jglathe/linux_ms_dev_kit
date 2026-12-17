@@ -1,3 +1,38 @@
+linux-qcom-x1e (7.3.8-jg-1) stonking; urgency=medium
+
+  * phy: qcom: qmp-combo: update offsets table for x1e80100 [Tapas Rana <tapas.rana@oss.qualcomm.com>]
+  * phy: qcom: qmp-combo: Don't enable autonomous mode on a detached port
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Use LPASS GPIO13 for right speaker reset [Birk Skyum <74932975+birkskyum@users.noreply.github.com>]
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Align LPASS speaker reset naming
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Don't reset the camera repeater on TLMM 7
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Use the SMB2360 eUSB2 repeater for usb_1_ss1
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Drop the unused PTN3222 at 0x4b
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Supply the pcie3 NVMe from TLMM 18
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Supply the pcie3 NVMe from vreg_nvme
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Let the NVMe rail power down
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: Add the touchscreen
+  * usb: dwc3: qcom: Base vbus override on the next role
+  * dt-bindings: arm: qcom: Distinguish IdeaCentre Mini 01Q8X10 SKUs
+  * arm64: dts: qcom: Split IdeaCentre Mini into a common DTSI
+  * arm64: dts: qcom: Add Purwa IdeaCentre Mini 01Q8X10
+  * arm64: dts: qcom: ideacentre-mini: Build the Hamoa EL2 DTB
+  * arm64: dts: qcom: ideacentre-mini: Share the M.2 3V3 rail between pcie3 and pcie6a
+  * arm64: dts: qcom: ideacentre-mini: Set the VA macro DMIC sample rate
+  * arm64: dts: qcom: ideacentre-mini: Fix the usb_mp port 1 repeater address
+  * arm64: dts: qcom: sc8280xp-x13s: Disable USB MP wakeup [Kurtis Hanna <8562898+herbsmn@users.noreply.github.com>]
+  * arm64: dts: qcom: sc8280xp-x13s: Disable keyboard HID wakeup [Kurtis Hanna <8562898+herbsmn@users.noreply.github.com>]
+  * media: iris: Allow an opt-in HFI Gen2 firmware descriptor for no-TZ boots
+  * media: iris: Support HFI Gen2 on VPU2 4-pipe platforms [Xilin Wu <sophon@radxa.com>]
+  * media: iris: Add deblocking filter controls for HFI gen2 [Xilin Wu <sophon@radxa.com>]
+  * media: iris: support decode-order output on HFI gen2 [Xilin Wu <sophon@radxa.com>]
+  * media: iris: allow larger capture buffer pools on HFI gen2 [Xilin Wu <sophon@radxa.com>]
+  * media: iris: Preserve timestamps on error buffers [Xilin Wu <sophon@radxa.com>]
+  * media: iris: Recycle decoder buffers for non-display pictures [Xilin Wu <sophon@radxa.com>]
+  * arm64: dts: qcom: add X13s EL2 Iris Gen2 target [Kurtis Hanna <8562898+herbsmn@users.noreply.github.com>]
+  * arm64: dts: qcom: add Blackrock EL2 Iris Gen2 target
+
+ -- Jens Glathe <jens.glathe@oldschoolsolutions.biz>  Thu, 17 Dec 2026 20:28:17 +0100
+
 linux-qcom-x1e (7.3.8-jg-0) stonking; urgency=medium
 
   * rebase the whole stack onto v7.3.8
