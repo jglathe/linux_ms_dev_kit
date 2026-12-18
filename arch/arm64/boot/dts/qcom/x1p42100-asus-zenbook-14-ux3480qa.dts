@@ -1,0 +1,864 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * ASUS Zenbook 14 (UX3480QA), Snapdragon X X1-26-100 (Purwa).
+ *
+ * Same platform as the Zenbook A14 UX3407QA. The differences below come
+ * from this machine's DSDT, the resources Windows assigns its devices,
+ * and boots on it.
+ */
+
+/dts-v1/;
+
+#include "x1p42100-asus-zenbook-a14.dtsi"
+
+/ {
+	model = "ASUS Zenbook 14 (UX3480QA)";
+	compatible = "asus,zenbook-14-ux3480qa", "qcom,x1p42100";
+
+	gpio-keys {
+		switch-lid {
+			/delete-property/ wakeup-event-action;
+		};
+	};
+
+	/*
+	 * The A14's camera indicator on TLMM 110 belongs to its MIPI camera.
+	 * This camera is USB and lights its own LED; the DSDT uses TLMM 110
+	 * only in the reference CAMP device. Replace the inherited node with
+	 * this model's F10 mic-mute (TLMM 98) and F11 camera-privacy (TLMM 99)
+	 * keyboard LEDs.
+	 */
+	/delete-node/ leds;
+
+	leds {
+		compatible = "gpio-leds";
+
+		pinctrl-0 = <&keyboard_cam_led>,
+			    <&keyboard_mic_led>;
+		pinctrl-names = "default";
+
+		keyboard-camera-led {
+			function = LED_FUNCTION_INDICATOR;
+			color = <LED_COLOR_ID_ORANGE>;
+			gpios = <&tlmm 99 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+
+		keyboard-mic-led {
+			label = "platform::micmute";
+			function = LED_FUNCTION_MICMUTE;
+			color = <LED_COLOR_ID_ORANGE>;
+			gpios = <&tlmm 98 GPIO_ACTIVE_LOW>;
+			default-state = "off";
+		};
+	};
+
+	/*
+	 * The firmware stores the charge limit in PMK8550 SDAM 0x7e00 at
+	 * 0x73/0x75/0x76 (1/80/5 for 80% cap, 1/100/5 for off). Wire the
+	 * cells from hamoa-pmics.dtsi so qcom_battmgr reads it back at boot.
+	 */
+	pmic-glink {
+		nvmem-cells = <&charge_limit_en>,
+			      <&charge_limit_end>,
+			      <&charge_limit_delta>;
+		nvmem-cell-names = "charge_limit_en",
+				   "charge_limit_end",
+				   "charge_limit_delta";
+	};
+
+	/*
+	 * Sound over both USB-C DisplayPort controllers and HDMI (mdss_dp2,
+	 * through the HDMI bridge), as on the ThinkPad T14s.
+	 *
+	 * The internal microphones on VA DMIC0/1 are powered from the WCD938x's
+	 * MIC BIAS3, as on Qualcomm's X1 reference designs, not from MIC BIAS1
+	 * like the A14's: with MIC BIAS3 on, both record a 1 kHz tone played on
+	 * the speakers; MIC BIAS1, 2 and 4 leave them silent.
+	 */
+	sound {
+		audio-routing = "SpkrLeft IN", "WSA WSA_SPK1 OUT",
+				"SpkrRight IN", "WSA WSA_SPK2 OUT",
+				"IN1_HPHL", "HPHL_OUT",
+				"IN2_HPHR", "HPHR_OUT",
+				"AMIC2", "MIC BIAS2",
+				"VA DMIC0", "MIC BIAS3",
+				"VA DMIC1", "MIC BIAS3",
+				"TX SWR_INPUT1", "ADC2_OUTPUT";
+
+		displayport-0-dai-link {
+			link-name = "DisplayPort0 Playback";
+
+			codec {
+				sound-dai = <&mdss_dp0>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai DISPLAY_PORT_RX_0>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+
+		displayport-1-dai-link {
+			link-name = "DisplayPort1 Playback";
+
+			codec {
+				sound-dai = <&mdss_dp1>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai DISPLAY_PORT_RX_1>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+
+		displayport-2-dai-link {
+			link-name = "DisplayPort2 Playback";
+
+			codec {
+				sound-dai = <&mdss_dp2>;
+			};
+
+			cpu {
+				sound-dai = <&q6apmbedai DISPLAY_PORT_RX_2>;
+			};
+
+			platform {
+				sound-dai = <&q6apm>;
+			};
+		};
+	};
+};
+
+/delete-node/ &cam_indicator_en;
+/delete-node/ &cam_rgb_default;
+/delete-node/ &vreg_l7b_2p8;
+
+&apps_rsc {
+	/delete-node/ regulators-8;
+};
+
+&camss {
+	status = "disabled";
+	/delete-node/ ports;
+};
+
+&cci1 {
+	status = "disabled";
+};
+
+&cci1_i2c1 {
+	/delete-node/ camera@36;
+};
+
+/* The keyboard is on i2c22, not on the A14's i2c8 */
+&i2c8 {
+	status = "disabled";
+};
+
+&i2c22 {
+	/*
+	 * Windows reports this controller (0x898000) on GSI 846 and the
+	 * DSDT's _CRS agrees: SPI 814, not hamoa.dtsi's 461.
+	 */
+	interrupts = <GIC_SPI 814 IRQ_TYPE_LEVEL_HIGH>;
+
+	status = "okay";
+
+	/* ASUSTeK, 0B05:4B42 */
+	keyboard@15 {
+		compatible = "hid-over-i2c";
+		reg = <0x15>;
+
+		hid-descr-addr = <0x1>;
+		interrupts-extended = <&tlmm 67 IRQ_TYPE_LEVEL_LOW>;
+
+		pinctrl-0 = <&kybd_default>;
+		pinctrl-names = "default";
+
+		wakeup-source;
+	};
+};
+
+/*
+ * The external USB-A port (usb_mp port 1, DSDT \_SB.USB3) sits behind an
+ * eUSB2 repeater at 0x43 on this bus, reset TLMM 6 (GpioIo, pull-up).
+ * The webcam and IR camera (one USB device, 3277:00ef) sit on usb_2
+ * (the DSDT's \_SB.USB4) behind an eUSB2 repeater at 0x47 on this bus,
+ * reset TLMM 7 (GpioIo, pull-up). Supplies as on other X1 laptops with a
+ * USB camera on usb_2, e.g. the ASUS Vivobook S15.
+ */
+&i2c5 {
+	eusb3_repeater: redriver@43 {
+		compatible = "nxp,ptn3222";
+		reg = <0x43>;
+		#phy-cells = <0>;
+
+		vdd3v3-supply = <&vreg_l13b_3p0>;
+		vdd1v8-supply = <&vreg_l4b_1p8>;
+
+		reset-gpios = <&tlmm 6 GPIO_ACTIVE_LOW>;
+
+		pinctrl-0 = <&eusb3_reset_n>;
+		pinctrl-names = "default";
+	};
+
+	eusb5_repeater: redriver@47 {
+		compatible = "nxp,ptn3222";
+		reg = <0x47>;
+		#phy-cells = <0>;
+
+		vdd3v3-supply = <&vreg_l13b_3p0>;
+		vdd1v8-supply = <&vreg_l4b_1p8>;
+
+		reset-gpios = <&tlmm 7 GPIO_ACTIVE_LOW>;
+
+		pinctrl-0 = <&eusb5_reset_n>;
+		pinctrl-names = "default";
+	};
+
+	ux3480qa_ec: embedded-controller@76 {
+		compatible = "asus,zenbook-14-ux3480qa-ec";
+		reg = <0x76>;
+
+		interrupts-extended = <&tlmm 66 IRQ_TYPE_EDGE_FALLING>;
+
+		pinctrl-0 = <&ec_int_n_default>;
+		pinctrl-names = "default";
+
+		#cooling-cells = <2>;
+	};
+};
+
+/*
+ * The Purwa video codec node is complete in the base tree; only the
+ * firmware is board-specific: ASUS's OEM-signed qcvss8380.mbn from the
+ * UX3480QA BSP (IMAGE_VARIANT_STRING=PROD).
+ */
+&iris {
+	firmware-name = "qcom/x1p42100/ASUSTeK/zenbook-14-ux3480qa/qcvss8380.mbn";
+
+	status = "okay";
+};
+
+&gpu_zap_shader {
+	firmware-name = "qcom/x1p42100/ASUSTeK/zenbook-14-ux3480qa/qcdxkmsucpurwa.mbn";
+};
+
+&remoteproc_adsp {
+	firmware-name = "qcom/x1p42100/ASUSTeK/zenbook-14-ux3480qa/qcadsp8380.mbn",
+			"qcom/x1p42100/ASUSTeK/zenbook-14-ux3480qa/adsp_dtbs.elf";
+};
+
+&remoteproc_cdsp {
+	firmware-name = "qcom/x1p42100/ASUSTeK/zenbook-14-ux3480qa/qccdsp8380.mbn",
+			"qcom/x1p42100/ASUSTeK/zenbook-14-ux3480qa/cdsp_dtbs.elf";
+};
+
+/*
+ * The USB-C ports are USB 3.2 Gen 2 without USB4, and there are no PS8833
+ * retimers: nothing answers on i2c3 or i2c7 at any address, and with the
+ * retimers' rails off and reset asserted a 10 Gb/s device links in both
+ * orientations. The QMP PHYs connect to the connectors directly, and
+ * TLMM 167/168 and 178/179 (in the DSDT's UCS0) drive SBU muxes as on the
+ * QCP; 168 and 179 read high with the internal pull-down, an active-low
+ * enable pulled up on the board.
+ */
+/delete-node/ &vreg_rtmr0_1p15;
+/delete-node/ &vreg_rtmr0_1p8;
+/delete-node/ &vreg_rtmr0_3p3;
+/delete-node/ &vreg_rtmr1_1p15;
+/delete-node/ &vreg_rtmr1_1p8;
+/delete-node/ &vreg_rtmr1_3p3;
+
+/ {
+	usb-1-ss0-sbu-mux {
+		compatible = "onnn,fsusb42", "gpio-sbu-mux";
+
+		enable-gpios = <&tlmm 168 GPIO_ACTIVE_LOW>;
+		select-gpios = <&tlmm 167 GPIO_ACTIVE_HIGH>;
+
+		pinctrl-0 = <&usb_1_ss0_sbu_default>;
+		pinctrl-names = "default";
+
+		mode-switch;
+		orientation-switch;
+
+		port {
+			usb_1_ss0_sbu_mux: endpoint {
+				remote-endpoint = <&pmic_glink_ss0_con_sbu_in>;
+			};
+		};
+	};
+
+	usb-1-ss1-sbu-mux {
+		compatible = "onnn,fsusb42", "gpio-sbu-mux";
+
+		enable-gpios = <&tlmm 179 GPIO_ACTIVE_LOW>;
+		select-gpios = <&tlmm 178 GPIO_ACTIVE_HIGH>;
+
+		pinctrl-0 = <&usb_1_ss1_sbu_default>;
+		pinctrl-names = "default";
+
+		mode-switch;
+		orientation-switch;
+
+		port {
+			usb_1_ss1_sbu_mux: endpoint {
+				remote-endpoint = <&pmic_glink_ss1_con_sbu_in>;
+			};
+		};
+	};
+};
+
+&i2c3 {
+	/delete-node/ typec-mux@8;
+};
+
+&i2c7 {
+	/delete-node/ typec-mux@8;
+};
+
+&pmic_glink_ss0_ss_in {
+	remote-endpoint = <&usb_1_ss0_qmpphy_out>;
+};
+
+&pmic_glink_ss0_con_sbu_in {
+	remote-endpoint = <&usb_1_ss0_sbu_mux>;
+};
+
+&pmic_glink_ss1_ss_in {
+	remote-endpoint = <&usb_1_ss1_qmpphy_out>;
+};
+
+&pmic_glink_ss1_con_sbu_in {
+	remote-endpoint = <&usb_1_ss1_sbu_mux>;
+};
+
+&usb_1_ss0_qmpphy_out {
+	remote-endpoint = <&pmic_glink_ss0_ss_in>;
+};
+
+&usb_1_ss1_qmpphy_out {
+	remote-endpoint = <&pmic_glink_ss1_ss_in>;
+};
+
+/*
+ * The Wi-Fi (WCN6855, subsystem 14cd:950a) takes linux-firmware's board
+ * data for 14cd:950a without a variant, which is this machine's own. The
+ * A14's variant would select the A14's calibration.
+ */
+&pcie4_port0 {
+	wifi@0 {
+		/delete-property/ qcom,calibration-variant;
+	};
+};
+
+/*
+ * The panel is a Samsung ATNA40KW01 (EDID SDC 0x4210). It runs with the
+ * A14 OLED panel description until the panel has a binding of its own.
+ */
+&panel {
+	compatible = "samsung,atna40ct06", "samsung,atna33xc20";
+	enable-gpios = <&pmc8380_3_gpios 4 GPIO_ACTIVE_HIGH>;
+
+	pinctrl-0 = <&edp_bl_en>;
+	pinctrl-names = "default";
+};
+
+&tlmm {
+	ec_int_n_default: ec-int-n-state {
+		pins = "gpio66";
+		function = "gpio";
+		bias-pull-up;
+	};
+
+	eusb3_reset_n: eusb3-reset-n-state {
+		pins = "gpio6";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+		output-low;
+	};
+
+	eusb5_reset_n: eusb5-reset-n-state {
+		pins = "gpio7";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+		output-low;
+	};
+
+	keyboard_cam_led: keyboard-cam-led-state {
+		pins = "gpio99";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	keyboard_mic_led: keyboard-mic-led-state {
+		pins = "gpio98";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-disable;
+	};
+
+	usb_1_ss0_sbu_default: usb-1-ss0-sbu-state {
+		oe-n-pins {
+			pins = "gpio168";
+			function = "gpio";
+			bias-disable;
+			drive-strength = <2>;
+			output-high;
+		};
+
+		sel-pins {
+			pins = "gpio167";
+			function = "gpio";
+			bias-disable;
+			drive-strength = <2>;
+		};
+	};
+
+	usb_1_ss1_sbu_default: usb-1-ss1-sbu-state {
+		oe-n-pins {
+			pins = "gpio179";
+			function = "gpio";
+			bias-disable;
+			drive-strength = <2>;
+			output-high;
+		};
+
+		sel-pins {
+			pins = "gpio178";
+			function = "gpio";
+			bias-disable;
+			drive-strength = <2>;
+		};
+	};
+};
+
+&usb_2 {
+	dr_mode = "host";
+
+	status = "okay";
+};
+
+&usb_2_hsphy {
+	vdd-supply = <&vreg_l2e_0p8>;
+	vdda12-supply = <&vreg_l3e_1p2>;
+
+	phys = <&eusb5_repeater>;
+
+	status = "okay";
+};
+
+/*
+ * The UX3480QA has a single external USB-A port, wired to usb_mp port 1
+ * (usb_mp_hsphy0 / usb_mp_qmpphy0); port 2 (usb_mp_hsphy1 behind the
+ * inherited eusb6_repeater PTN3222 at 0x4f, and usb_mp_qmpphy1) is
+ * unattached. Leaving port 2 active arms PDC 54 (dp_hs_phy_2), which
+ * wakes APSS on every CX collapse exit (~298.5 s on battery, ~28.5 s on
+ * AC) while disabling wakeup on a400000.usb controller-wide hard-resets
+ * Purwa during suspend. Disable port 2 and trim usb_mp to port 1 so
+ * a400000.usb keeps wakeup enabled without spurious PDC 54 wakes.
+ */
+&eusb6_repeater {
+	status = "disabled";
+};
+
+&usb_mp {
+	interrupts-extended = <&intc GIC_SPI 307 IRQ_TYPE_LEVEL_HIGH>,
+			      <&intc GIC_SPI 313 IRQ_TYPE_LEVEL_HIGH>,
+			      <&intc GIC_SPI 309 IRQ_TYPE_LEVEL_HIGH>,
+			      <&pdc 52 IRQ_TYPE_EDGE_BOTH>,
+			      <&pdc 51 IRQ_TYPE_EDGE_BOTH>,
+			      <&pdc 55 IRQ_TYPE_LEVEL_HIGH>;
+	interrupt-names = "dwc_usb3",
+			  "pwr_event_1",
+			  "hs_phy_1",
+			  "dp_hs_phy_irq", "dm_hs_phy_irq",
+			  "ss_phy_irq";
+
+	phys = <&usb_mp_hsphy0>, <&usb_mp_qmpphy0>;
+	phy-names = "usb2-0", "usb3-0";
+};
+
+&usb_mp_hsphy0 {
+	phys = <&eusb3_repeater>;
+};
+
+&usb_mp_hsphy1 {
+	status = "disabled";
+};
+
+&usb_mp_qmpphy1 {
+	status = "disabled";
+};
+
+/*
+ * The CPU zones carry only hamoa.dtsi's critical trip at 115 C, and
+ * nothing slows the CPUs before that: under a sustained all-core load at
+ * 2.96 GHz they pass 88 C with the fan at its maximum. Throttle each
+ * cluster through its cpufreq cooling device from 85 C instead.
+ */
+#define CPU_ALERT(zone, alert, cpu)					\
+&{/thermal-zones/zone-thermal} {					\
+	polling-delay-passive = <200>;					\
+									\
+	trips {								\
+		alert: trip-point0 {					\
+			temperature = <85000>;				\
+			hysteresis = <2000>;				\
+			type = "passive";				\
+		};							\
+	};								\
+									\
+	cooling-maps {							\
+		map0 {							\
+			trip = <&alert>;				\
+			cooling-device = <&cpu THERMAL_NO_LIMIT THERMAL_NO_LIMIT>; \
+		};							\
+	};								\
+}
+
+CPU_ALERT(cpu0-0-top, cpu0_0_top_alert, cpu0);
+CPU_ALERT(cpu0-0-btm, cpu0_0_btm_alert, cpu0);
+CPU_ALERT(cpu0-1-top, cpu0_1_top_alert, cpu0);
+CPU_ALERT(cpu0-1-btm, cpu0_1_btm_alert, cpu0);
+CPU_ALERT(cpu0-2-top, cpu0_2_top_alert, cpu0);
+CPU_ALERT(cpu0-2-btm, cpu0_2_btm_alert, cpu0);
+CPU_ALERT(cpu0-3-top, cpu0_3_top_alert, cpu0);
+CPU_ALERT(cpu0-3-btm, cpu0_3_btm_alert, cpu0);
+CPU_ALERT(cpuss0-top, cpuss0_top_alert, cpu0);
+CPU_ALERT(cpuss0-btm, cpuss0_btm_alert, cpu0);
+CPU_ALERT(cpu1-0-top, cpu1_0_top_alert, cpu4);
+CPU_ALERT(cpu1-0-btm, cpu1_0_btm_alert, cpu4);
+CPU_ALERT(cpu1-1-top, cpu1_1_top_alert, cpu4);
+CPU_ALERT(cpu1-1-btm, cpu1_1_btm_alert, cpu4);
+CPU_ALERT(cpu1-2-top, cpu1_2_top_alert, cpu4);
+CPU_ALERT(cpu1-2-btm, cpu1_2_btm_alert, cpu4);
+CPU_ALERT(cpu1-3-top, cpu1_3_top_alert, cpu4);
+CPU_ALERT(cpu1-3-btm, cpu1_3_btm_alert, cpu4);
+CPU_ALERT(cpuss1-top, cpuss1_top_alert, cpu4);
+CPU_ALERT(cpuss1-btm, cpuss1_btm_alert, cpu4);
+
+/*
+ * On UX3480QA EC firmware 3.0.4, the fan stays off under Linux unless
+ * driven via the EC's direct SECC command (0x50), causing sustained
+ * all-core loads to hit the hardware thermal cutoff within ~60-85 s.
+ * Wire active trips across the eight CPU top sensors and gpuss-0-thermal
+ * to the EC cooling device (0..100% duty cycle, 5 C hysteresis) so
+ * step_wise ramps the fan smoothly under load and restores EC auto mode
+ * (0 RPM) below 50 C.
+ */
+#define EC_FAN_COOLING(zone, pfx)					\
+&{/thermal-zones/zone} {						\
+	trips {								\
+		pfx##_active0: active0 {				\
+			temperature = <55000>;				\
+			hysteresis = <5000>;				\
+			type = "active";				\
+		};							\
+									\
+		pfx##_active1: active1 {				\
+			temperature = <60000>;				\
+			hysteresis = <5000>;				\
+			type = "active";				\
+		};							\
+									\
+		pfx##_active2: active2 {				\
+			temperature = <65000>;				\
+			hysteresis = <5000>;				\
+			type = "active";				\
+		};							\
+									\
+		pfx##_active3: active3 {				\
+			temperature = <70000>;				\
+			hysteresis = <5000>;				\
+			type = "active";				\
+		};							\
+									\
+		pfx##_active4: active4 {				\
+			temperature = <75000>;				\
+			hysteresis = <5000>;				\
+			type = "active";				\
+		};							\
+									\
+		pfx##_active5: active5 {				\
+			temperature = <82000>;				\
+			hysteresis = <5000>;				\
+			type = "active";				\
+		};							\
+	};								\
+									\
+	cooling-maps {							\
+		map-active0 {						\
+			trip = <&pfx##_active0>;			\
+			cooling-device = <&ux3480qa_ec 20 20>;		\
+		};							\
+									\
+		map-active1 {						\
+			trip = <&pfx##_active1>;			\
+			cooling-device = <&ux3480qa_ec 32 32>;		\
+		};							\
+									\
+		map-active2 {						\
+			trip = <&pfx##_active2>;			\
+			cooling-device = <&ux3480qa_ec 45 45>;		\
+		};							\
+									\
+		map-active3 {						\
+			trip = <&pfx##_active3>;			\
+			cooling-device = <&ux3480qa_ec 60 60>;		\
+		};							\
+									\
+		map-active4 {						\
+			trip = <&pfx##_active4>;			\
+			cooling-device = <&ux3480qa_ec 75 75>;		\
+		};							\
+									\
+		map-active5 {						\
+			trip = <&pfx##_active5>;			\
+			cooling-device = <&ux3480qa_ec 100 100>;	\
+		};							\
+	};								\
+}
+
+EC_FAN_COOLING(cpu0-0-top-thermal, cpu0_0);
+EC_FAN_COOLING(cpu0-1-top-thermal, cpu0_1);
+EC_FAN_COOLING(cpu0-2-top-thermal, cpu0_2);
+EC_FAN_COOLING(cpu0-3-top-thermal, cpu0_3);
+EC_FAN_COOLING(cpu1-0-top-thermal, cpu1_0);
+EC_FAN_COOLING(cpu1-1-top-thermal, cpu1_1);
+EC_FAN_COOLING(cpu1-2-top-thermal, cpu1_2);
+EC_FAN_COOLING(cpu1-3-top-thermal, cpu1_3);
+EC_FAN_COOLING(gpuss-0-thermal, gpuss_0);
+
+/*
+ * The Zenbook 14 UX3480QAB (BIOS UX3480QAB.304) resets, with no panic, about
+ * half a second after qcom_aoss binds while these CoreSight blocks are on.
+ * qcom_aoss provides the QDSS clock they take as their apb_pclk, and none of
+ * them carries arm,primecell-periphid, so the AMBA bus then enables that
+ * clock and reads each block's peripheral ID. With them off it boots. The
+ * UX3480QA (BIOS UX3480QA.303) boots with them on, but nothing here uses
+ * tracing, so the trace path stays off on both.
+ */
+
+&{/dummy-sink} {
+	status = "disabled";
+};
+
+&{/soc@0/ctcu@10001000} {
+	status = "disabled";
+};
+
+&{/soc@0/stm@10002000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpda@10004000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@1000f000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10041000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10042000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10045000} {
+	status = "disabled";
+};
+
+&{/soc@0/replicator@10046000} {
+	status = "disabled";
+};
+
+&{/soc@0/tmc@10048000} {
+	status = "disabled";
+};
+
+&{/soc@0/replicator@1004e000} {
+	status = "disabled";
+};
+
+&{/soc@0/tmc@1004f000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10800000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@1082c000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10841000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10844000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10846000} {
+	status = "disabled";
+};
+
+&{/soc@0/cti@1098b000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10ac1000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpda@10ac4000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10ac5000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10b04000} {
+	status = "disabled";
+};
+
+&{/soc@0/tmc@10b05000} {
+	status = "disabled";
+};
+
+&{/soc@0/replicator@10b06000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpda@10b08000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10b09000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10b0a000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10b0b000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10b0c000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10b0d000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10c08000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10c0b000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10c28000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10c29000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpda@10c2b000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10c2c000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10c38000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10c39000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpda@10c3c000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10c3d000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpda@10cc4000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10cc5000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10d04000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d08000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d09000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d0a000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d0b000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d0c000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d0d000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d0e000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpdm@10d0f000} {
+	status = "disabled";
+};
+
+&{/soc@0/tpda@10d12000} {
+	status = "disabled";
+};
+
+&{/soc@0/funnel@10d13000} {
+	status = "disabled";
+};
