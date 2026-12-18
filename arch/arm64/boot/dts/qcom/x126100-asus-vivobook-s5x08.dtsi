@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * ASUS Vivobook S14 (S5408QA), S14 Flip (TP5408QA), S16 (S5608QA) and
+ * S16 Flip (TP5608QA), Snapdragon X X1-26-100 and X1-26-101 (Purwa).
+ *
+ * The four BIOS images (S5408QA.304, TP5408QA.305, S5608QA.304,
+ * TP5608QA.305) carry one DSDT, byte for byte the same apart from its SKU
+ * string (\_SB.PSKU: S54, TP54, S56, TP56). The SKU picks the touchpad's
+ * _HID, the GPU and audio subsystem IDs, the fan tables and whether the
+ * touchscreen is present. Every other device, GPIO and PEP power vote
+ * matches the Zenbook 14 UX3480QA's DSDT: the keyboard on IC23 at 0x15,
+ * the touchpad, the EC HID device, the lid, Wi-Fi, NVMe, both USB-C ports
+ * with their SBU muxes and no retimers, HDMI and sound. So the boards
+ * start from that tree.
+ *
+ * GpioInt pins of 0x100 and up are virtual: pin 0x100 + 0x40 * k is the
+ * k-th interrupt after the four summary interrupts in GIO0._CRS, which
+ * qcom,pdc-ranges and the X1 PDC map turn into TLMM pins. This gives
+ * 0x180 TLMM 67 (keyboard), 0x3C0 TLMM 3 (touchpad), 0x400 TLMM 95 (EC
+ * HID), 0x340 TLMM 92 (lid), the pins the UX3480QA tree uses.
+ */
+
+#include "x1p42100-asus-zenbook-14-ux3480qa.dts"
+
+/ {
+	/*
+	 * Drop UX3480QA's PMK8550 SDAM charge-limit nvmem cells until that
+	 * SDAM layout is verified on the Vivobook S5x08 boards (a mismatched
+	 * layout causes qcom_battmgr probe to fail with -EINVAL).
+	 */
+	pmic-glink {
+		/delete-property/ nvmem-cells;
+		/delete-property/ nvmem-cell-names;
+	};
+
+	/*
+	 * Drop UX3480QA's TLMM 98/99 keyboard LEDs until verified on the
+	 * Vivobook S5x08 boards.
+	 */
+	/delete-node/ leds;
+};
+
+/*
+ * USB4 (usb_2, the camera) keeps its reset on TLMM 7 here but, unlike the
+ * UX3480QA's DSDT, names no I2C address, so the inherited repeater at 0x47
+ * may sit elsewhere. The ptn3222 driver never talks over I2C; it only
+ * switches the supplies and the reset.
+ */
+
+/*
+ * No retimers: nothing answers on the A14's retimer buses (I2C4 and I2C8
+ * in the DSDT's UCS0) on the UX3480QA, and that tree drops their
+ * typec-mux nodes. The buses are left with no device, so they go too.
+ */
+/delete-node/ &i2c3;
+/delete-node/ &i2c7;
+
+/*
+ * The panel is not in the DSDT: every PCFG/PCEx buffer is Qualcomm's
+ * generic OLED placeholder, and the PEP votes for the eDP rails, TLMM 70
+ * and 119 and PMC8380_3 GPIO 4 are the UX3480QA's. ASUS sells OLED and
+ * IPS panels in these chassis. The generic eDP panel reads its timings
+ * from the EDID and, with no backlight node, takes its brightness over
+ * the DP AUX channel, as the OLED panels need.
+ */
+&panel {
+	compatible = "edp-panel";
+};
+
+&tlmm {
+	/delete-node/ keyboard-cam-led-state;
+	/delete-node/ keyboard-mic-led-state;
+};
+
+/*
+ * Restore usb_mp port 2 disabled in x1p42100-asus-zenbook-14-ux3480qa.dts:
+ * the Vivobook S5x08 models wire two USB-A ports behind repeaters 0x43 and 0x4f.
+ */
+&eusb6_repeater {
+	/delete-property/ status;
+};
+
+&usb_mp {
+	interrupts-extended = <&intc GIC_SPI 307 IRQ_TYPE_LEVEL_HIGH>,
+			      <&intc GIC_SPI 313 IRQ_TYPE_LEVEL_HIGH>,
+			      <&intc GIC_SPI 314 IRQ_TYPE_LEVEL_HIGH>,
+			      <&intc GIC_SPI 309 IRQ_TYPE_LEVEL_HIGH>,
+			      <&intc GIC_SPI 312 IRQ_TYPE_LEVEL_HIGH>,
+			      <&pdc 52 IRQ_TYPE_EDGE_BOTH>,
+			      <&pdc 51 IRQ_TYPE_EDGE_BOTH>,
+			      <&pdc 54 IRQ_TYPE_EDGE_BOTH>,
+			      <&pdc 53 IRQ_TYPE_EDGE_BOTH>,
+			      <&pdc 55 IRQ_TYPE_LEVEL_HIGH>,
+			      <&pdc 56 IRQ_TYPE_LEVEL_HIGH>;
+	interrupt-names = "dwc_usb3",
+			  "pwr_event_1", "pwr_event_2",
+			  "hs_phy_1", "hs_phy_2",
+			  "dp_hs_phy_1", "dm_hs_phy_1",
+			  "dp_hs_phy_2", "dm_hs_phy_2",
+			  "ss_phy_1", "ss_phy_2";
+
+	phys = <&usb_mp_hsphy0>, <&usb_mp_qmpphy0>,
+	       <&usb_mp_hsphy1>, <&usb_mp_qmpphy1>;
+	phy-names = "usb2-0", "usb3-0",
+		    "usb2-1", "usb3-1";
+};
+
+&usb_mp_hsphy1 {
+	status = "okay";
+};
+
+&usb_mp_qmpphy1 {
+	status = "okay";
+};
+
+/*
+ * Drop the UX3480QA-validated SECC active fan cooling curve on Vivobook
+ * S5x08 models, which carry different DSDT fan tables and have not been
+ * tested with SECC direct fan control.
+ */
+&ux3480qa_ec {
+	/delete-property/ #cooling-cells;
+};
+
+#define EC_DROP_FAN_COOLING(zone)					\
+&{/thermal-zones/zone} {						\
+	trips {								\
+		/delete-node/ active0;					\
+		/delete-node/ active1;					\
+		/delete-node/ active2;					\
+		/delete-node/ active3;					\
+		/delete-node/ active4;					\
+		/delete-node/ active5;					\
+	};								\
+									\
+	cooling-maps {							\
+		/delete-node/ map-active0;				\
+		/delete-node/ map-active1;				\
+		/delete-node/ map-active2;				\
+		/delete-node/ map-active3;				\
+		/delete-node/ map-active4;				\
+		/delete-node/ map-active5;				\
+	};								\
+}
+
+EC_DROP_FAN_COOLING(cpu0-0-top-thermal);
+EC_DROP_FAN_COOLING(cpu0-1-top-thermal);
+EC_DROP_FAN_COOLING(cpu0-2-top-thermal);
+EC_DROP_FAN_COOLING(cpu0-3-top-thermal);
+EC_DROP_FAN_COOLING(cpu1-0-top-thermal);
+EC_DROP_FAN_COOLING(cpu1-1-top-thermal);
+EC_DROP_FAN_COOLING(cpu1-2-top-thermal);
+EC_DROP_FAN_COOLING(cpu1-3-top-thermal);
+EC_DROP_FAN_COOLING(gpuss-0-thermal);
