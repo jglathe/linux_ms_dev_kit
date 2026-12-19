@@ -7,7 +7,7 @@
 / {
 	model = "Samsung Galaxy Book4 Edge (16 inch)";
 	compatible = "samsung,galaxy-book4-edge-16", "samsung,galaxy-book4-edge",
-		     "qcom,x1e80100";
+		     "lenovo,thinkpad-t14s", "qcom,x1e80100";
 };
 
 &i2c13 {

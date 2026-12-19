@@ -10,7 +10,7 @@
 
 / {
 	model = "ASUS Vivobook S14 Flip (TP5408QA)";
-	compatible = "asus,vivobook-s14-flip-tp5408qa", "qcom,x126100", "qcom,x1p42100";
+	compatible = "asus,vivobook-s14-flip-tp5408qa", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 };
 
 &gpu_zap_shader {

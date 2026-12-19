@@ -9,7 +9,7 @@
 
 / {
 	model = "ASUS Vivobook S 16 (S3607QA)";
-	compatible = "asus,vivobook-s16-s3607qa-oled", "asus,vivobook-s16-s3607qa", "qcom,x1p42100";
+	compatible = "asus,vivobook-s16-s3607qa-oled", "asus,vivobook-s16-s3607qa", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 };
 
 &panel {

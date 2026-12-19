@@ -9,7 +9,7 @@
 
 / {
 	model = "Lenovo IdeaPad Vibe 14Q8X12";
-	compatible = "lenovo,ideapad-vibe-14q8x12", "qcom,x126100", "qcom,x1p42100";
+	compatible = "lenovo,ideapad-vibe-14q8x12", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 };
 
 &gpu_zap_shader {

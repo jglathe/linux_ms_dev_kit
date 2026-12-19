@@ -32,7 +32,7 @@
 
 / {
 	model = "Surface Laptop 13in 1st Edition";
-	compatible = "microsoft,surface-laptop-13", "qcom,x1p42100";
+	compatible = "microsoft,surface-laptop-13", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 	chassis-type = "laptop";
 
 	aliases {

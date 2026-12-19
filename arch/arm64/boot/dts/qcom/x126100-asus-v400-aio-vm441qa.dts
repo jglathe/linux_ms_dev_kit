@@ -9,7 +9,7 @@
 
 / {
 	model = "ASUS V400 AiO (VM441QA)";
-	compatible = "asus,v400-aio-vm441qa", "qcom,x126100", "qcom,x1p42100";
+	compatible = "asus,v400-aio-vm441qa", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 };
 
 &gpu_zap_shader {

@@ -16,7 +16,7 @@
 
 / {
 	model = "HP OmniBook 3 Laptop 16-bz0xxx";
-	compatible = "hp,omnibook-3-16-bz0", "qcom,x126100", "qcom,x1p42100";
+	compatible = "hp,omnibook-3-16-bz0", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 	chassis-type = "laptop";
 
 	/* DSDT: PMIC PWM, 12 bits, 2400 Hz for AUO 0xd7b5 and BOE 0x0d2e */

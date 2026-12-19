@@ -21,7 +21,7 @@
 
 / {
 	model = "ASUS Vivobook 14 (X1407QA)";
-	compatible = "asus,vivobook-14-x1407qa", "qcom,x126100", "qcom,x1p42100";
+	compatible = "asus,vivobook-14-x1407qa", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 
 	backlight: backlight {
 		compatible = "pwm-backlight";

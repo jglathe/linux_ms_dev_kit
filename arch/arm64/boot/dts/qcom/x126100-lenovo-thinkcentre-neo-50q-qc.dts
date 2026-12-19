@@ -14,7 +14,7 @@
 
 / {
 	model = "Lenovo ThinkCentre neo 50q QC";
-	compatible = "lenovo,thinkcentre-neo-50q-qc", "qcom,x126100", "qcom,x1p42100";
+	compatible = "lenovo,thinkcentre-neo-50q-qc", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 
 	/delete-node/ regulator-wifi-1v8;
 	/delete-node/ wcn7850-pmu;

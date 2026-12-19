@@ -42,7 +42,7 @@
 
 / {
 	model = "Samsung Galaxy Book4 Edge 15";
-	compatible = "samsung,galaxy-book4-edge-15", "qcom,x1p42100";
+	compatible = "samsung,galaxy-book4-edge-15", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 	chassis-type = "laptop";
 
 	aliases {

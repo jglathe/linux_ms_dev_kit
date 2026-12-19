@@ -18,7 +18,7 @@
 / {
 	compatible = "asus,vivobook-s14-s3407qa-lcd",
 		     "asus,vivobook-s14-s3407qa",
-		     "qcom,x1p42100";
+		     "lenovo,thinkpad-t14s", "qcom,x1p42100";
 	model = "ASUS Vivobook S14 (S3407QA, LCD)";
 
 	backlight: backlight {

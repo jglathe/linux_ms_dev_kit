@@ -9,7 +9,7 @@
 
 / {
 	model = "Acer Aspire 16 AI (A16-11M)";
-	compatible = "acer,aspire-a16-11m", "qcom,x1p42100";
+	compatible = "acer,aspire-a16-11m", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 
 	wcd938x: audio-codec {
 		compatible = "qcom,wcd9385-codec";

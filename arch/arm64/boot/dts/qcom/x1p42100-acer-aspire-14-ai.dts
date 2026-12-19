@@ -9,7 +9,7 @@
 
 / {
 	model = "Acer Aspire 14 AI (A14-11M)";
-	compatible = "acer,aspire-a14-11m", "qcom,x1p42100";
+	compatible = "acer,aspire-a14-11m", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 };
 
 &gpu_zap_shader {

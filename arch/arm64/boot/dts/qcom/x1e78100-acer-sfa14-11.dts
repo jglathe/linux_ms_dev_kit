@@ -17,7 +17,7 @@
 
 / {
 	model = "Acer Swift Go Pro AI (SFA14-11)";
-	compatible = "acer,swift-go-sfa14-11", "qcom,x1e78100", "qcom,x1e80100";
+	compatible = "acer,swift-go-sfa14-11", "lenovo,thinkpad-t14s", "qcom,x1e78100", "qcom,x1e80100";
 
 	aliases {
 		serial0 = &uart21;

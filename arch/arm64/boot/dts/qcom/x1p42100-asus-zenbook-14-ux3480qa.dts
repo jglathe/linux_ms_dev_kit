@@ -13,7 +13,7 @@
 
 / {
 	model = "ASUS Zenbook 14 (UX3480QA)";
-	compatible = "asus,zenbook-14-ux3480qa", "qcom,x1p42100";
+	compatible = "asus,zenbook-14-ux3480qa", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 
 	gpio-keys {
 		switch-lid {

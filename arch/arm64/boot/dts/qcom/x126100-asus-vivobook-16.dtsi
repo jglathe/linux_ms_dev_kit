@@ -16,7 +16,7 @@
 
 / {
 	model = "ASUS Vivobook 16 (F1607QA)";
-	compatible = "asus,vivobook-x16", "qcom,x126100", "qcom,x1p42100";
+	compatible = "asus,vivobook-x16", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 	chassis-type = "laptop";
 
 	aliases {

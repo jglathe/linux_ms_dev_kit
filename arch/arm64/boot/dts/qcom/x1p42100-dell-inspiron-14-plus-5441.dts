@@ -18,7 +18,7 @@
 
 / {
 	model = "Dell Inspiron 14 Plus 5441 (X1P-42-100)";
-	compatible = "dell,purwa-inspiron-14-plus-5441", "qcom,x1p42100";
+	compatible = "dell,purwa-inspiron-14-plus-5441", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 
 	backlight: backlight {
 		compatible = "pwm-backlight";

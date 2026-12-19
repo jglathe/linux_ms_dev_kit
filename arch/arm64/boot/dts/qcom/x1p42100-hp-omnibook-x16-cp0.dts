@@ -10,5 +10,5 @@
 
 / {
 	model = "HP OmniBook X Laptop 16-cp0xxx";
-	compatible = "hp,omnibook-x16-cp0", "qcom,x1p42100";
+	compatible = "hp,omnibook-x16-cp0", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 };

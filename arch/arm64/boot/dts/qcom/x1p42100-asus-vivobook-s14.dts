@@ -20,7 +20,7 @@
 
 / {
 	model = "ASUS Vivobook S14 (S3407QA)";
-	compatible = "asus,vivobook-s14-s3407qa", "qcom,x1p42100";
+	compatible = "asus,vivobook-s14-s3407qa", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 	chassis-type = "laptop";
 
 	wcd938x: audio-codec {

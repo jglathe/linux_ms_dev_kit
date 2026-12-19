@@ -19,7 +19,7 @@
 
 / {
 	model = "HP OmniBook 3 Laptop 14-hz0xxx";
-	compatible = "hp,omnibook-3-lcd", "qcom,x126100", "qcom,x1p42100";
+	compatible = "hp,omnibook-3-lcd", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 	chassis-type = "laptop";
 
 	backlight: backlight {

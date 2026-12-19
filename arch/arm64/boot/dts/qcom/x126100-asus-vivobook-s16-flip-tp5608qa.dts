@@ -10,7 +10,7 @@
 
 / {
 	model = "ASUS Vivobook S16 Flip (TP5608QA)";
-	compatible = "asus,vivobook-s16-flip-tp5608qa", "qcom,x126100", "qcom,x1p42100";
+	compatible = "asus,vivobook-s16-flip-tp5608qa", "lenovo,thinkpad-t14s", "qcom,x126100", "qcom,x1p42100";
 };
 
 &gpu_zap_shader {

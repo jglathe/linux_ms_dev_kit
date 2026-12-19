@@ -21,7 +21,7 @@
 
 / {
 	model = "ASUS ProArt PZ13 (HT5306QA)";
-	compatible = "asus,proart-pz13-ht5306qa", "qcom,x1p42100";
+	compatible = "asus,proart-pz13-ht5306qa", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 
 	/*
 	 * Windows Device Manager: "Qualcomm FastConnect 7800" = WCN7850 (Wi-Fi 7),

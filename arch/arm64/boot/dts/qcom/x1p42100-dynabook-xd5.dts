@@ -22,7 +22,7 @@
 
 / {
 	model = "Dynabook XD5";
-	compatible = "dynabook,xd5", "qcom,x1p42100";
+	compatible = "dynabook,xd5", "lenovo,thinkpad-t14s", "qcom,x1p42100";
 	chassis-type = "laptop";
 
 	aliases {
