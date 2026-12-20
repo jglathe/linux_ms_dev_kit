@@ -82,6 +82,26 @@ config EC_LENOVO_YOGA_C630
 
 	  Say M or Y here to include this support.
 
+config EC_LENOVO_IDEAPAD_5_2IN1
+	tristate "Lenovo IdeaPad 5 2-in-1 (83GH) Embedded Controller driver"
+	depends on ARCH_QCOM || COMPILE_TEST
+	depends on I2C
+	depends on INPUT
+	depends on HWMON
+	select NEW_LEDS
+	select LEDS_CLASS
+	select LEDS_BRIGHTNESS_HW_CHANGED
+	help
+	  Say Y or M here to enable the Embedded Controller driver for the
+	  Qualcomm Snapdragon-based Lenovo IdeaPad 5 2-in-1 14Q8X9 (83GH).
+	  The driver exposes fan speed and temperatures through hwmon,
+	  controls the keyboard backlight as an LED class device, enables the
+	  EC host mode for the Fn layer and posture reporting, and reports
+	  EC-only hotkeys (mic mute, airplane mode, star key).
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called lenovo-ideapad-5-2in1-ec.
+
 config EC_LENOVO_THINKPAD_T14S
 	tristate "Lenovo Thinkpad T14s Embedded Controller driver"
 	depends on ARCH_QCOM || COMPILE_TEST
