@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Purwa (X1P42100/X1-26-100) specific modifications for EL2.
+ * Apply on top of x1-el2.dtbo or x1-el2-pas.dtbo.
+ */
+
+/dts-v1/;
+/plugin/;
+
+&iris {
+	/* Purwa has a single pipe VPU and needs its own generic firmware */
+	firmware-name = "qcom/vpu/vpu30_p1_s7.mbn";
+};
