@@ -104,7 +104,7 @@
 	gpio-keys {
 		compatible = "gpio-keys";
 
-		pinctrl-0 = <&hall_int_n_default>;
+		pinctrl-0 = <&hall_int_n_default>, <&tablet_mode_default>;
 		pinctrl-names = "default";
 
 		switch-lid {
@@ -113,6 +113,13 @@
 			linux,code = <SW_LID>;
 			wakeup-source;
 			wakeup-event-action = <EV_ACT_DEASSERTED>;
+		};
+
+		switch-tablet-mode {
+			label = "tablet mode";
+			gpios = <&tlmm 95 GPIO_ACTIVE_HIGH>;
+			linux,input-type = <EV_SW>;
+			linux,code = <SW_TABLET_MODE>;
 		};
 	};
 
@@ -1465,6 +1472,12 @@
 		function = "gpio";
 		drive-strength = <2>;
 		bias-pull-up;
+	};
+
+	tablet_mode_default: tablet-mode-state {
+		pins = "gpio95";
+		function = "gpio";
+		bias-disable;
 	};
 
 	tpad_default: tpad-default-state {
