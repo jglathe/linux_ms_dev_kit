@@ -1,3 +1,29 @@
+linux-qcom-x1e (7.3.10-jg-0) stonking; urgency=medium
+
+  * arm64: dts: qcom: Add Acer Swift Go Pro AI (SFA14-11)
+  * arm64: dts: qcom: Add Acer Aspire 14 AI and 16 AI
+  * arm64: dts: qcom: Add ASUS V400 AiO (VM441QA and VM471QA)
+  * arm64: dts: qcom: Add ASUS Vivobook 14 and 16 (X1407QA, X1607QA)
+  * arm64: dts: qcom: Add ASUS Vivobook S14/S16 S5408QA/S5608QA and Flips
+  * arm64: dts: qcom: Add ASUS ProArt PZ13 (HT5306QA)
+  * arm64: dts: qcom: Add ASUS Vivobook S14 (S3407QA) OLED and LCD
+  * arm64: dts: qcom: Add ASUS Vivobook S16 (S3607QA) OLED and LCD
+  * arm64: dts: qcom: Add ASUS Zenbook 14 (UX3480QA)
+  * arm64: dts: qcom: Add Dell Inspiron 14 Plus 5441 (X1P-42-100 and X1P-64-100)
+  * arm64: dts: qcom: Add Dynabook XD5
+  * arm64: dts: qcom: Add HP OmniBook 3 16 and 14 LCD
+  * arm64: dts: qcom: Add HP OmniBook X 14-kr0 and X 16-cp0
+  * arm64: dts: qcom: Add Lenovo IdeaPad Vibe 14Q8X12 and 15Q8X12
+  * arm64: dts: qcom: Add Lenovo ThinkCentre neo 50q QC
+  * arm64: dts: qcom: Add Microsoft Surface Laptop 13-inch (1st Edition)
+  * arm64: dts: qcom: Add Samsung Galaxy Book4 Edge 14, 15, and 16
+  * arm64: dts: qcom: drop duplicate purwa-iot-evk-el2 Makefile rule
+  * arm64: dts: qcom: x1-el2: enable iris with generic firmware
+  * arm64: dts: qcom: x1-el2: fold x1-el2-sleep into x1-el2
+  * rebase the whole stack onto v7.3.10
+
+ -- Jens Glathe <jens.glathe@oldschoolsolutions.biz>  Sun, 20 Dec 2026 18:59:39 +0100
+
 linux-qcom-x1e (7.3.8-jg-1) stonking; urgency=medium
 
   * phy: qcom: qmp-combo: update offsets table for x1e80100 [Tapas Rana <tapas.rana@oss.qualcomm.com>]
