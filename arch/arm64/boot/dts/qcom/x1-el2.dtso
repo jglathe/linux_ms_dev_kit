@@ -17,6 +17,26 @@
 	ranges = <0 0 0 0 0x100 0>;
 };
 
+/*
+ * System sleep states, see jglathe/linux_ms_dev_kit#102.
+ * SS1 is used for runtime idle, DRIPS (domain_ss3) only from system
+ * suspend; from runtime idle it hangs the SoC after the first s2idle.
+ * Needs the genpd "system-state" support (domain-idle-state binding).
+ */
+&{/cpus/domain-idle-states} {
+	domain_ss1: domain-sleep-1 {
+		compatible = "domain-idle-state";
+		arm,psci-suspend-param = <0x02000154>;
+		entry-latency-us = <250>;
+		exit-latency-us = <250>;
+		min-residency-us = <7500>;
+	};
+};
+
+&domain_ss3 {
+	system-state;
+};
+
 &apss_watchdog {
 	status = "okay";
 };
@@ -87,4 +107,8 @@
 
 &scm {
 	qcom,shm-bridge-vmid = <QCOM_SCM_VMID_SELF_OWNER>;
+};
+
+&system_pd {
+	domain-idle-states = <&domain_ss1>, <&domain_ss3>;
 };
