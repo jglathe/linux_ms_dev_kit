@@ -10690,7 +10690,7 @@ CONFIG_SENSORS_LTC4260                          policy<{'arm64': 'm'}>
 CONFIG_SENSORS_LTC4261                          policy<{'arm64': 'm'}>
 CONFIG_SENSORS_LTC4282                          policy<{'arm64': 'm'}>
 CONFIG_SENSORS_LTC4283                          policy<{'arm64': 'm'}>
-CONFIG_SENSORS_LTC4286                          policy<{'arm64': 'y'}>
+CONFIG_SENSORS_LTC4286                          policy<{'arm64': 'm'}>
 CONFIG_SENSORS_LX1308                           policy<{'arm64': 'm'}>
 CONFIG_SENSORS_MACSMC_HWMON                     policy<{'arm64': 'm'}>
 CONFIG_SENSORS_MAX1111                          policy<{'arm64': 'm'}>
