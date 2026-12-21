@@ -62,7 +62,20 @@
 	qcom,shm-bridge-vmid = <QCOM_SCM_VMID_SELF_OWNER>;
 };
 
+&{/reserved-memory} {
+	iris_gen2_mem: iris-gen2-firmware {
+		size = <0x0 0x700000>;
+		alignment = <0x0 0x100000>;
+		no-map;
+	};
+};
+
 &iris {
+	firmware-name = "qcom/vpu/vpu20_p4_gen2_s6.mbn";
+	memory-region = <&iris_gen2_mem>;
+
+	status = "okay";
+
 	video-firmware {
 		iommus = <&apps_smmu 0x2a02 0x400>;
 	};
