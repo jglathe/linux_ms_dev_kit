@@ -1,3 +1,12 @@
+linux-qcom-x1e (7.3.10-jg-1) stonking; urgency=medium
+
+  * arm64: dts: qcom: x1-asus-vivobook-s15: add OV02C10 front camera [Jan Dusek <honzikd@gmail.com>]
+  * arm64: dts: qcom: x126100-lenovo-ideapad-slim3: drop unused WCN regulators
+  * usb: typec: mux: ps883x: Don't reset a retimer configured by firmware
+  * usb: typec: mux: ps883x: Fix unbalanced regulator disable on cleanup
+
+ -- Jens Glathe <jens.glathe@oldschoolsolutions.biz>  Wed, 23 Dec 2026 08:03:57 +0100
+
 linux-qcom-x1e (7.3.10-jg-0) stonking; urgency=medium
 
   * arm64: dts: qcom: Add Acer Swift Go Pro AI (SFA14-11)
