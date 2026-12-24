@@ -1,3 +1,15 @@
+linux-qcom-x1e (7.3.10-jg-2) stonking; urgency=medium
+
+  * arm64: dts: qcom: Split Medion SPRCHRGD 14 S1 into a common DTSI
+  * arm64: dts: qcom: Add Purwa Medion SPRCHRGD 14 S1 (X1P-42-100)
+  * arm64: dts: qcom: x1p42100-medion-sprchrgd-14-s1: drop pmc8380_6
+  * platform/arm64: add Lenovo IdeaPad 5 2-in-1 (83GH) EC driver
+  * arm64: dts: qcom: x1p42100-lenovo-ideapad-5-2in1: add embedded controller
+  * arm64: dts: qcom: x1p42100-lenovo-ideapad-5-2in1: fix internal microphones
+  * arm64: dts: qcom: x1p42100-lenovo-ideapad-5-2in1: add tablet mode switch
+
+ -- Jens Glathe <jens.glathe@oldschoolsolutions.biz>  Thu, 24 Dec 2026 13:51:10 +0100
+
 linux-qcom-x1e (7.3.10-jg-1) stonking; urgency=medium
 
   * arm64: dts: qcom: x1-asus-vivobook-s15: add OV02C10 front camera [Jan Dusek <honzikd@gmail.com>]
