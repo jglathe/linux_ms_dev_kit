@@ -10,6 +10,10 @@
 #include "purwa.dtsi"
 #include "x1-medion-sprchrgd-14-s1.dtsi"
 
+/delete-node/ &pmc8380_6;
+/delete-node/ &pmc8380_6_thermal;
+/delete-node/ &pmc8380_6_die_temp;
+
 / {
 	model = "Medion SPRCHRGD 14 S1 (X1P-42-100)";
 	compatible = "medion,purwa-sprchrgd-14-s1",
