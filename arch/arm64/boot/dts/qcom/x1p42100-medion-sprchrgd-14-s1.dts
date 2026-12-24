@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Copyright (c) 2023 Qualcomm Innovation Center, Inc. All rights reserved.
+ * Copyright (c) 2025 TUXEDO Computers GmbH
+ * Copyright (c) Jens Glathe
+ */
+
+/dts-v1/;
+
+#include "purwa.dtsi"
+#include "x1-medion-sprchrgd-14-s1.dtsi"
+
+/ {
+	model = "Medion SPRCHRGD 14 S1 (X1P-42-100)";
+	compatible = "medion,purwa-sprchrgd-14-s1",
+		     "medion,sprchrgd14s1",
+		     "lenovo,thinkpad-t14s",
+		     "qcom,x1p42100";
+};
+
+&gpu_zap_shader {
+	firmware-name = "qcom/x1p42100/Medion/sprchrgd-14-s1/qcdxkmsucpurwa.mbn";
+};
+
+&iris {
+	firmware-name = "qcom/x1p42100/Medion/sprchrgd-14-s1/qcvss8380_pa.mbn";
+};
+
+&remoteproc_adsp {
+	firmware-name = "qcom/x1p42100/Medion/sprchrgd-14-s1/qcadsp8380.mbn",
+			"qcom/x1p42100/Medion/sprchrgd-14-s1/adsp_dtbs.elf";
+};
+
+&remoteproc_cdsp {
+	firmware-name = "qcom/x1p42100/Medion/sprchrgd-14-s1/qccdsp8380.mbn",
+			"qcom/x1p42100/Medion/sprchrgd-14-s1/cdsp_dtbs.elf";
+};
