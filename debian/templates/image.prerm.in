@@ -10,6 +10,14 @@ fi
 
 linux-check-removal $version
 
+# Remove /boot/dtb-$version and /boot/dtbs/$version before the package
+# files, including /usr/lib/linux/qcom-dtb/$version in linux-modules, are
+# deleted and before zz-update-grub runs from postrm. Only reached on
+# remove, not on upgrade.
+if [ -x "/usr/lib/linux/qcom-dtb/$version" ]; then
+    "/usr/lib/linux/qcom-dtb/$version" remove "$version" || true
+fi
+
 if [ -d /etc/kernel/prerm.d ] || [ -d /usr/share/kernel/prerm.d ]; then
     DEB_MAINT_PARAMS="$*" run-parts --report --exit-on-error --arg=$version \
         --arg=$image_path /etc/kernel/prerm.d /usr/share/kernel/prerm.d

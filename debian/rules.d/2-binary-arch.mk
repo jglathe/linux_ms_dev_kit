@@ -255,6 +255,11 @@ endif
 ifeq ($(do_dtbs),true)
 	$(kmake) O=$(build_dir) $(conc_level) dtbs_install \
 		INSTALL_DTBS_PATH=$(pkgdir)/usr/lib/firmware/$(abi_release)-$*/device-tree
+	# Helper that wires up /boot/dtbs/<ver> and the /boot/dtb-<ver> symlink
+	# for GRUB, called from the maintainer scripts.
+	install -d $(pkgdir)/usr/lib/linux/qcom-dtb
+	install -m755 scripts/package/qcom-dtb \
+		$(pkgdir)/usr/lib/linux/qcom-dtb/$(abi_release)-$*
 endif
 
 ifeq ($(no_dumpfile),)
@@ -307,7 +312,7 @@ endif
 	install -d $(pkgdir_bin)/usr/lib/linux/triggers
 	$(call install_control,$(bin_pkg_name)-$*,image,postinst postrm preinst prerm)
 	install -d $(pkgdir)/usr/lib/linux/triggers
-	$(call install_control,$(mods_pkg_name)-$*,extra,postinst postrm)
+	$(call install_control,$(mods_pkg_name)-$*,extra,postinst postrm prerm)
 	$(foreach _m,$(all_standalone_dkms_modules), \
 	  $(if $(enable_$(_m)), \
 	    install -d $(dkms_$(_m)_pkgdir)/usr/lib/linux/triggers; \

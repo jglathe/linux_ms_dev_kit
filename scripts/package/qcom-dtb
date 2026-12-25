@@ -1,0 +1,344 @@
+#!/bin/sh
+# Wire up the device tree GRUB loads for one kernel version:
+#
+#   /boot/dtbs/<ver>/qcom/<dtb>
+#   /boot/dtb-<ver> -> dtbs/<ver>/qcom/<dtb>
+#   /boot/dtb       -> dtbs/<ver>/qcom/<dtb>   (fallback for other versions)
+#
+# Usage: qcom-dtb install <ver>
+#        qcom-dtb remove <ver>
+#
+# The desired DTB is taken from, in order:
+#   1. QCOM_DTB= in /etc/default/qcom-dtb
+#   2. the target of /boot/dtb
+#   3. the highest-versioned /boot/dtb-* symlink
+#   4. the flash-kernel DTB-Id of the machine in /etc/flash-kernel/machine
+# If none of these gives a DTB, nothing is done, so systems that rely on
+# stubble alone are left untouched.
+#
+# QCOM_DTB_ROOT prefixes every path (for testing); unset means /.
+# Always exits 0 so that package installation or removal never fails.
+
+root=${QCOM_DTB_ROOT:-/}
+root=${root%/}
+boot=$root/boot
+
+warn()
+{
+	echo "qcom-dtb: $*" >&2
+}
+
+# Print $1 if $2 is a newer version than $1 (or $1 is empty).
+newer()
+{
+	if [ -z "$1" ]; then
+		echo "$2"
+	elif command -v dpkg >/dev/null 2>&1; then
+		if dpkg --compare-versions "$2" gt "$1"; then
+			echo "$2"
+		else
+			echo "$1"
+		fi
+	elif [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1)" = "$2" ]; then
+		echo "$2"
+	else
+		echo "$1"
+	fi
+}
+
+# ver_ge A B: true if version A >= version B
+ver_ge()
+{
+	[ "$(newer "$2" "$1")" = "$1" ]
+}
+
+# Normalize a DTB name to qcom/<name>.dtb.
+norm()
+{
+	case "$1" in
+	"") ;;
+	*/*) echo "$1" ;;
+	*) echo "qcom/$1" ;;
+	esac
+}
+
+# Extract qcom/<name>.dtb from a /boot symlink target such as
+# dtbs/<ver>/qcom/<name>.dtb, dtbs/<ver>/<name>.dtb (flash-kernel) or
+# dtb-<ver>. Follows one level of dtb-<ver> indirection.
+from_link()
+{
+	local link=$1 target depth=0
+
+	while [ $depth -lt 4 ]; do
+		[ -L "$link" ] || return 0
+		target=$(readlink "$link") || return 0
+		case "$target" in
+		/*) link=$target ;;
+		*) link=$boot/$target ;;
+		esac
+		case "${link#$boot/}" in
+		dtb-*)
+			depth=$((depth + 1))
+			continue
+			;;
+		esac
+		break
+	done
+
+	target=${link#$boot/}
+	case "$target" in
+	dtbs/*/*)
+		target=${target#dtbs/}
+		norm "${target#*/}"
+		;;
+	esac
+}
+
+# Highest-versioned /boot/dtb-* symlink, optionally skipping dtb-$1.
+highest_dtb_link()
+{
+	local best="" link v skip=${1:-}
+
+	for link in "$boot"/dtb-*; do
+		[ -L "$link" ] || continue
+		v=${link#$boot/dtb-}
+		[ -n "$skip" ] && [ "$v" = "$skip" ] && continue
+		best=$(newer "$best" "$v")
+	done
+	[ -n "$best" ] && echo "$boot/dtb-$best"
+}
+
+# Highest version among /boot/vmlinuz-*.
+highest_kernel()
+{
+	local best="" img
+
+	for img in "$boot"/vmlinuz-*; do
+		[ -e "$img" ] || [ -L "$img" ] || continue
+		best=$(newer "$best" "${img#$boot/vmlinuz-}")
+	done
+	echo "$best"
+}
+
+from_config()
+{
+	local line val
+
+	[ -f "$root/etc/default/qcom-dtb" ] || return 0
+	line=$(sed -n 's/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}QCOM_DTB[[:space:]]*=[[:space:]]*//p' \
+		"$root/etc/default/qcom-dtb" | tail -n 1)
+	val=${line%%#*}
+	val=$(echo "$val" | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/")
+	norm "$val"
+}
+
+from_flash_kernel()
+{
+	local machine db id
+
+	[ -f "$root/etc/flash-kernel/machine" ] || return 0
+	machine=$(head -n 1 "$root/etc/flash-kernel/machine" | sed 's/[[:space:]]*$//')
+	[ -n "$machine" ] || return 0
+	for db in "$root/etc/flash-kernel/db" "$root/usr/share/flash-kernel/db/all.db"; do
+		[ -f "$db" ] || continue
+		id=$(awk -v m="$machine" '
+			BEGIN { RS = ""; FS = "\n" }
+			{
+				match_machine = 0; id = ""
+				for (i = 1; i <= NF; i++) {
+					line = $i
+					if (line ~ /^Machine:[[:space:]]*/) {
+						sub(/^Machine:[[:space:]]*/, "", line)
+						sub(/[[:space:]]*$/, "", line)
+						if (line == m) match_machine = 1
+					} else if (line ~ /^DTB-Id:[[:space:]]*/) {
+						sub(/^DTB-Id:[[:space:]]*/, "", line)
+						sub(/[[:space:]]*$/, "", line)
+						id = line
+					}
+				}
+				if (match_machine && id != "") { print id; exit }
+			}' "$db")
+		if [ -n "$id" ]; then
+			case "$id" in
+			/*|!*) ;;
+			*) norm "$id"; return 0 ;;
+			esac
+		fi
+	done
+}
+
+select_dtb()
+{
+	local f link
+
+	f=$(from_config)
+	if [ -z "$f" ]; then
+		f=$(from_link "$boot/dtb")
+	fi
+	if [ -z "$f" ]; then
+		link=$(highest_dtb_link)
+		[ -n "$link" ] && f=$(from_link "$link")
+	fi
+	if [ -z "$f" ]; then
+		f=$(from_flash_kernel)
+	fi
+	echo "$f"
+}
+
+# Find source file $1 for kernel $2; prints path.
+find_src()
+{
+	local f=$1 v=$2 d
+
+	for d in "$root/usr/lib/firmware/$v/device-tree" \
+		 "$root/lib/firmware/$v/device-tree" \
+		 "$root/usr/lib/linux-image-$v"; do
+		if [ -f "$d/$f" ]; then
+			echo "$d/$f"
+			return 0
+		fi
+	done
+	return 1
+}
+
+# Point /boot/dtb at $1 unless that would move it backwards.
+update_dtb_link()
+{
+	local target=$1 v=$2 cur highest
+
+	if [ -L "$boot/dtb" ]; then
+		cur=$(readlink "$boot/dtb")
+		cur=${cur#$boot/}
+		if [ -e "$boot/dtb" ]; then
+			case "$cur" in
+			dtbs/"$v"/*|dtb-"$v") ;;
+			*)
+				highest=$(highest_kernel)
+				if [ -n "$highest" ] && ! ver_ge "$v" "$highest"; then
+					return 0
+				fi
+				;;
+			esac
+		fi
+	elif [ -e "$boot/dtb" ]; then
+		# Regular file: leave it alone.
+		return 0
+	fi
+	ln -sfn "$target" "$boot/dtb"
+}
+
+do_install()
+{
+	local v=$1 f src dst
+
+	[ -d "$boot" ] || exit 0
+	f=$(select_dtb)
+	[ -n "$f" ] || exit 0
+
+	src=$(find_src "$f" "$v") || src=""
+	if [ -z "$src" ]; then
+		warn "no $f for $v, leaving /boot/dtb-$v unchanged"
+		exit 0
+	fi
+
+	dst=$boot/dtbs/$v/$f
+	mkdir -p "${dst%/*}" || exit 0
+	if cp "$src" "$dst.new" && mv -f "$dst.new" "$dst"; then
+		chmod 644 "$dst"
+	else
+		rm -f "$dst.new"
+		warn "failed to install $dst"
+		exit 0
+	fi
+	ln -sfn "dtbs/$v/$f" "$boot/dtb-$v"
+	update_dtb_link "dtbs/$v/$f" "$v"
+}
+
+do_remove()
+{
+	local v=$1 cur="" link target
+
+	if [ -L "$boot/dtb" ]; then
+		cur=$(readlink "$boot/dtb")
+		cur=${cur#$boot/}
+	fi
+
+	rm -f "$boot/dtb-$v"
+	rm -rf "$boot/dtbs/$v"
+	rmdir "$boot/dtbs" 2>/dev/null || true
+
+	[ -L "$boot/dtb" ] || exit 0
+	case "$cur" in
+	dtbs/"$v"/*|dtb-"$v") ;;
+	*)
+		# Not ours; only act if it became dangling.
+		[ -e "$boot/dtb" ] && exit 0
+		;;
+	esac
+
+	for link in $(highest_links_desc); do
+		target=$(readlink "$link") || continue
+		case "$target" in
+		/*) [ -e "$target" ] || continue ;;
+		*) [ -e "$boot/$target" ] || continue ;;
+		esac
+		ln -sfn "${target#$boot/}" "$boot/dtb"
+		exit 0
+	done
+	rm -f "$boot/dtb"
+}
+
+# Remaining /boot/dtb-* links, highest version first.
+highest_links_desc()
+{
+	local link v list=""
+
+	for link in "$boot"/dtb-*; do
+		[ -L "$link" ] || continue
+		v=${link#$boot/dtb-}
+		list="$list$v
+"
+	done
+	[ -n "$list" ] || return 0
+	if command -v dpkg >/dev/null 2>&1; then
+		printf '%s' "$list" | sed '/^$/d' | sort_versions_desc
+	else
+		printf '%s' "$list" | sed '/^$/d' | sort -Vr
+	fi | while read -r v; do
+		[ -n "$v" ] && echo "$boot/dtb-$v"
+	done
+}
+
+sort_versions_desc()
+{
+	local v s sorted="" sorted_new inserted
+
+	while read -r v; do
+		inserted=0
+		sorted_new=""
+		for s in $sorted; do
+			if [ $inserted -eq 0 ] && dpkg --compare-versions "$v" gt "$s"; then
+				sorted_new="$sorted_new $v"
+				inserted=1
+			fi
+			sorted_new="$sorted_new $s"
+		done
+		[ $inserted -eq 0 ] && sorted_new="$sorted_new $v"
+		sorted=$sorted_new
+	done
+	for s in $sorted; do
+		echo "$s"
+	done
+}
+
+case "${1:-}" in
+install)
+	[ -n "${2:-}" ] && do_install "$2"
+	;;
+remove)
+	[ -n "${2:-}" ] && do_remove "$2"
+	;;
+esac
+
+exit 0
