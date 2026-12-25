@@ -33,6 +33,12 @@ install_linux_image () {
 	# Only some architectures with OF support have this target
 	if is_enabled CONFIG_OF_EARLY_FLATTREE && [ -d "${srctree}/arch/${SRCARCH}/boot/dts" ]; then
 		${MAKE} -f ${srctree}/Makefile INSTALL_DTBS_PATH="${pdir}/usr/lib/linux-image-${KERNELRELEASE}" dtbs_install
+		# Helper that wires up /boot/dtbs/<ver> and the /boot/dtb-<ver>
+		# symlink for GRUB, called from the maintainer scripts.
+		if [ -f "${srctree}/scripts/package/qcom-dtb" ]; then
+			install -d "${pdir}/usr/lib/linux/qcom-dtb"
+			install -m755 "${srctree}/scripts/package/qcom-dtb" "${pdir}/usr/lib/linux/qcom-dtb/${KERNELRELEASE}"
+		fi
 	fi
 
 	${MAKE} -f ${srctree}/Makefile INSTALL_MOD_PATH="${pdir}" INSTALL_MOD_STRIP=1 modules_install
@@ -98,6 +104,33 @@ install_maint_scripts () {
 			hookdirs="\$hookdirs \$dir/${script}.d"
 		done
 		hookdirs="\${hookdirs# }"
+EOF
+		# Set up or clean up /boot/dtbs/<ver> and /boot/dtb-<ver> before
+		# the kernel hooks (initramfs, zz-update-grub) run.
+		case "${script}" in
+		postinst)
+			cat <<-EOF >> "${pdir}/DEBIAN/${script}"
+			if [ -x "/usr/lib/linux/qcom-dtb/${KERNELRELEASE}" ]; then
+				"/usr/lib/linux/qcom-dtb/${KERNELRELEASE}" install "${KERNELRELEASE}" || true
+			fi
+			EOF
+			;;
+		prerm)
+			# prerm, not postrm: dpkg deletes the package files, including
+			# the helper, before postrm runs. Only on remove, so that an
+			# upgrade keeps /boot/dtb-<ver> for the new package.
+			cat <<-EOF >> "${pdir}/DEBIAN/${script}"
+			case "\$1" in
+			remove)
+				if [ -x "/usr/lib/linux/qcom-dtb/${KERNELRELEASE}" ]; then
+					"/usr/lib/linux/qcom-dtb/${KERNELRELEASE}" remove "${KERNELRELEASE}" || true
+				fi
+				;;
+			esac
+			EOF
+			;;
+		esac
+		cat <<-EOF >> "${pdir}/DEBIAN/${script}"
 		test -n "\$hookdirs" && run-parts --arg="${KERNELRELEASE}" --arg="/${installed_image_path}" \$hookdirs
 		exit 0
 		EOF

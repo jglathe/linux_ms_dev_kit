@@ -11,6 +11,11 @@ image_path=/boot/@image-stem@-$version
 # packages are installed or removed simultaneously.
 #
 if [ "$1" = triggered ]; then
+    # Set up /boot/dtbs/$version and /boot/dtb-$version before
+    # zz-update-grub runs from the trigger.
+    if [ -x "/usr/lib/linux/qcom-dtb/$version" ]; then
+        "/usr/lib/linux/qcom-dtb/$version" install "$version" || true
+    fi
     trigger=/usr/lib/linux/triggers/$version
     if [ -f "$trigger" ]; then
         sh "$trigger"
@@ -32,6 +37,11 @@ else
 fi
 linux-update-symlinks $change $version $image_path
 rm -f /usr/lib/modules/$version/.fresh-install
+
+# Also do it here in case no trigger gets scheduled (no postinst.d hooks).
+if [ -x "/usr/lib/linux/qcom-dtb/$version" ]; then
+    "/usr/lib/linux/qcom-dtb/$version" install "$version" || true
+fi
 
 if [ -d /etc/kernel/postinst.d ] || [ -d /usr/share/kernel/postinst.d ]; then
     mkdir -p /usr/lib/linux/triggers
