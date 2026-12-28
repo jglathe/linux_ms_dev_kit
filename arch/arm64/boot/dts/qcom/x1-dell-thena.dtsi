@@ -797,22 +797,12 @@
 
 &camss {
 	status = "okay";
+};
 
-	ports {
-		/*
-		 * port0 => csiphy0
-		 * port1 => csiphy1
-		 * port2 => csiphy2
-		 * port3 => csiphy4
-		 */
-		port@3 {
-			camss_csiphy4_inep0: endpoint@0 {
-				clock-lanes = <7>;
-				data-lanes = <0 1>;
-				remote-endpoint = <&ov02e10_ep>;
-			};
-		};
-	};
+&camss_csiphy4_inep0 {
+	clock-lanes = <7>;
+	data-lanes = <0 1>;
+	remote-endpoint = <&ov02e10_ep>;
 };
 
 &cci1 {

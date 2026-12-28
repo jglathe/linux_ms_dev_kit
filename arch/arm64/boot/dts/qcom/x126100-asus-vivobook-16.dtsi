@@ -1887,7 +1887,7 @@
 	status = "okay";
 
 	ports {
-		port@3 {
+		port@1 {
 			csiphy4_ep: endpoint@4 {
 				reg = <4>;
 				clock-lanes = <7>;
