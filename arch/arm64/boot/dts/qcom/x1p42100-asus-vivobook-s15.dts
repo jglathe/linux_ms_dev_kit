@@ -19,6 +19,19 @@
 	chassis-type = "laptop";
 };
 
+/*
+ * The camss node describes the X1E80100 block. X1P42100 has no IFE1, so
+ * the driver cannot probe with it. Keep the camera off until there is
+ * X1P42100 camss support.
+ */
+&camss {
+	status = "disabled";
+};
+
+&cci1 {
+	status = "disabled";
+};
+
 &gpu_zap_shader {
 	firmware-name = "qcom/x1p42100/ASUSTeK/vivobook-s15/qcdxkmsucpurwa.mbn";
 };
