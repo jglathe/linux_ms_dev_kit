@@ -1,3 +1,22 @@
+linux-qcom-x1e (7.3.11-jg-0) stonking; urgency=medium
+
+  * arm64: dts: qcom: sc8280xp-el2: fold sc8280xp-iris-gen2 into sc8280xp-el2
+  * packaging: wire up GRUB DTB symlinks on kernel install and removal
+  * arm64: dts: qcom: x1-asus-vivobook-s15: edp rail no longer always on [Jan Dusek <honzikd@gmail.com>]
+  * media: qcom: camss: x1e80100: Use the lite clocks for the lite CSIDs [Jesse Casco <jesse.casco@gmail.com>]
+  * media: qcom: camss: vfe: Eliminate ever expanding src_pad_code switch logic [Bryan O'Donoghue <bryan.odonoghue@linaro.org>]
+  * media: qcom: camss: csid: Add and enumerate an id field for CSID entries [Bryan O'Donoghue <bryan.odonoghue@linaro.org>]
+  * media: qcom: camss: csid: Stop using csid->id as both index and identifier [Bryan O'Donoghue <bryan.odonoghue@linaro.org>]
+  * media: qcom: camss: x1e80100: Fix CSID2 routing to nowhere [Bryan O'Donoghue <bryan.odonoghue@linaro.org>]
+  * dt-bindings: media: Add qcom,x1p42100-camss [Wenmeng Liu <wenmeng.liu@oss.qualcomm.com>]
+  * media: qcom: camss: Add support for X1P42100 CAMSS [Wenmeng Liu <wenmeng.liu@oss.qualcomm.com>]
+  * arm64: dts: qcom: purwa: Add X1P42100 CAMSS override
+  * arm64: dts: qcom: x1-asus-vivobook-s15: Split CAMSS ports for Hamoa and Purwa
+  * arm64: dts: qcom: purwa: Update board CAMSS ports for X1P42100
+  * rebase the whole stack onto v7.3.11
+
+ -- Jens Glathe <jens.glathe@oldschoolsolutions.biz>  Tue, 29 Dec 2026 08:21:59 +0100
+
 linux-qcom-x1e (7.3.10-jg-2) stonking; urgency=medium
 
   * arm64: dts: qcom: Split Medion SPRCHRGD 14 S1 into a common DTSI
