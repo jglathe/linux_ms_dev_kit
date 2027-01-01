@@ -67,6 +67,7 @@ struct dwc3_qcom_port {
 	int			dm_hs_phy_irq;
 	int			ss_phy_irq;
 	enum usb_device_speed	usb2_speed;
+	bool			ss_wakeup;
 };
 
 struct dwc3_qcom {
@@ -252,6 +253,24 @@ static enum usb_device_speed dwc3_qcom_read_usb2_speed(struct dwc3_qcom *qcom, i
 	return udev->speed;
 }
 
+/*
+ * Without a SuperSpeed device the SS PHY interrupt can stay asserted for as
+ * long as a charger is connected, which aborts every system suspend. Runtime
+ * suspend still needs it to notice a SuperSpeed device being plugged in.
+ */
+static bool dwc3_qcom_need_ss_wakeup(struct dwc3_qcom *qcom, int port_index)
+{
+	struct usb_hcd __maybe_unused *hcd;
+
+#ifdef CONFIG_USB
+	hcd = platform_get_drvdata(qcom->dwc.xhci);
+	if (hcd && hcd->shared_hcd && hcd->shared_hcd->self.root_hub)
+		return usb_hub_find_child(hcd->shared_hcd->self.root_hub,
+					  port_index + 1);
+#endif
+	return true;
+}
+
 static void dwc3_qcom_enable_wakeup_irq(int irq, unsigned int polarity)
 {
 	if (!irq)
@@ -287,7 +306,8 @@ static void dwc3_qcom_disable_port_interrupts(struct dwc3_qcom_port *port)
 		dwc3_qcom_disable_wakeup_irq(port->dm_hs_phy_irq);
 	}
 
-	dwc3_qcom_disable_wakeup_irq(port->ss_phy_irq);
+	if (port->ss_wakeup)
+		dwc3_qcom_disable_wakeup_irq(port->ss_phy_irq);
 }
 
 static void dwc3_qcom_enable_port_interrupts(struct dwc3_qcom_port *port)
@@ -317,7 +337,8 @@ static void dwc3_qcom_enable_port_interrupts(struct dwc3_qcom_port *port)
 					    IRQ_TYPE_EDGE_RISING);
 	}
 
-	dwc3_qcom_enable_wakeup_irq(port->ss_phy_irq, 0);
+	if (port->ss_wakeup)
+		dwc3_qcom_enable_wakeup_irq(port->ss_phy_irq, 0);
 }
 
 static void dwc3_qcom_disable_interrupts(struct dwc3_qcom *qcom)
@@ -336,13 +357,32 @@ static void dwc3_qcom_enable_interrupts(struct dwc3_qcom *qcom)
 		dwc3_qcom_enable_port_interrupts(&qcom->ports[i]);
 }
 
-static int dwc3_qcom_suspend(struct dwc3_qcom *qcom, bool wakeup)
+/* Runtime suspend arms all SS PHY interrupts. Keep only those needed in system suspend. */
+static void dwc3_qcom_trim_ss_wakeup(struct dwc3_qcom *qcom)
+{
+	struct dwc3_qcom_port *port;
+	int i;
+
+	for (i = 0; i < qcom->num_ports; i++) {
+		port = &qcom->ports[i];
+		if (!port->ss_wakeup || dwc3_qcom_need_ss_wakeup(qcom, i))
+			continue;
+
+		dwc3_qcom_disable_wakeup_irq(port->ss_phy_irq);
+		port->ss_wakeup = false;
+	}
+}
+
+static int dwc3_qcom_suspend(struct dwc3_qcom *qcom, bool wakeup, bool runtime)
 {
 	u32 val;
 	int i, ret;
 
-	if (qcom->is_suspended)
+	if (qcom->is_suspended) {
+		if (dwc3_qcom_is_host(qcom) && wakeup && !runtime)
+			dwc3_qcom_trim_ss_wakeup(qcom);
 		return 0;
+	}
 
 	for (i = 0; i < qcom->num_ports; i++) {
 		val = readl(qcom->qscratch_base + pwr_evnt_irq_stat_reg[i]);
@@ -360,8 +400,11 @@ static int dwc3_qcom_suspend(struct dwc3_qcom *qcom, bool wakeup)
 	 * freezable workqueue.
 	 */
 	if (dwc3_qcom_is_host(qcom) && wakeup) {
-		for (i = 0; i < qcom->num_ports; i++)
+		for (i = 0; i < qcom->num_ports; i++) {
 			qcom->ports[i].usb2_speed = dwc3_qcom_read_usb2_speed(qcom, i);
+			qcom->ports[i].ss_wakeup = runtime ||
+						   dwc3_qcom_need_ss_wakeup(qcom, i);
+		}
 		dwc3_qcom_enable_interrupts(qcom);
 	}
 
@@ -760,7 +803,7 @@ static int dwc3_qcom_pm_suspend(struct device *dev)
 	if (ret)
 		return ret;
 
-	ret = dwc3_qcom_suspend(qcom, wakeup);
+	ret = dwc3_qcom_suspend(qcom, wakeup, false);
 	if (ret)
 		return ret;
 
@@ -813,7 +856,7 @@ static int dwc3_qcom_runtime_suspend(struct device *dev)
 	if (ret)
 		return ret;
 
-	return dwc3_qcom_suspend(qcom, true);
+	return dwc3_qcom_suspend(qcom, true, true);
 }
 
 static int dwc3_qcom_runtime_resume(struct device *dev)
