@@ -8,11 +8,14 @@
 
 #define pr_fmt(fmt) "CPUidle PSCI: " fmt
 
+#include <linux/atomic.h>
 #include <linux/cpuhotplug.h>
 #include <linux/cpu_cooling.h>
 #include <linux/cpuidle.h>
 #include <linux/cpumask.h>
 #include <linux/cpu_pm.h>
+#include <linux/delay.h>
+#include <linux/jump_label.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/of.h>
@@ -46,6 +49,39 @@ static DEFINE_PER_CPU_READ_MOSTLY(struct psci_cpuidle_data, psci_cpuidle_data);
 static DEFINE_PER_CPU(struct psci_cpuidle_domain_state, psci_domain_state);
 static bool psci_cpuidle_use_syscore;
 
+/*
+ * On X1P42100 the SoC often stays out of its deepest state for a whole
+ * suspend-to-idle if the CPU that requests it, the last one to go idle, is in
+ * the first cluster. Let the last online CPU, which is in the other cluster,
+ * wait for the rest. The wait is bounded, so a CPU that is held up only costs
+ * the ordering.
+ *
+ * The others are counted just before they call the firmware, and may run at a
+ * much lower clock. Give them time to get there.
+ */
+#define PSCI_S2IDLE_WAIT_US	1000
+#define PSCI_S2IDLE_SETTLE_US	500
+
+static DEFINE_STATIC_KEY_FALSE(psci_s2idle_order);
+static atomic_t psci_s2idle_cpus = ATOMIC_INIT(0);
+
+static __cpuidle void psci_s2idle_wait_for_others(unsigned int cpu)
+{
+	int others = num_online_cpus() - 1;
+	int us;
+
+	if (cpu != cpumask_last(cpu_online_mask))
+		return;
+
+	for (us = 0; us < PSCI_S2IDLE_WAIT_US; us++) {
+		if (atomic_read(&psci_s2idle_cpus) >= others) {
+			udelay(PSCI_S2IDLE_SETTLE_US);
+			break;
+		}
+		udelay(1);
+	}
+}
+
 void psci_set_domain_state(struct generic_pm_domain *pd, unsigned int state_idx,
 			   u32 state)
 {
@@ -70,7 +106,11 @@ static __cpuidle int __psci_enter_domain_idle_state(struct cpuidle_device *dev,
 	struct device *pd_dev = data->dev;
 	struct psci_cpuidle_domain_state *ds;
 	u32 state = states[idx];
+	bool ordered = s2idle && static_branch_unlikely(&psci_s2idle_order);
 	int ret;
+
+	if (ordered)
+		psci_s2idle_wait_for_others(dev->cpu);
 
 	ret = cpu_pm_enter();
 	if (ret)
@@ -82,6 +122,9 @@ static __cpuidle int __psci_enter_domain_idle_state(struct cpuidle_device *dev,
 	else
 		pm_runtime_put_sync_suspend(pd_dev);
 
+	if (ordered)
+		atomic_inc(&psci_s2idle_cpus);
+
 	ds = this_cpu_ptr(&psci_domain_state);
 	if (ds->state)
 		state = ds->state;
@@ -89,6 +132,9 @@ static __cpuidle int __psci_enter_domain_idle_state(struct cpuidle_device *dev,
 	trace_psci_domain_idle_enter(dev->cpu, state, s2idle);
 	ret = psci_cpu_suspend_enter(state) ? -1 : idx;
 	trace_psci_domain_idle_exit(dev->cpu, state, s2idle);
+
+	if (ordered)
+		atomic_dec(&psci_s2idle_cpus);
 
 	if (s2idle)
 		dev_pm_genpd_resume(pd_dev);
@@ -433,6 +479,9 @@ static int psci_cpuidle_probe(struct platform_device *pdev)
 	int cpu, ret;
 	struct cpuidle_driver *drv;
 	struct cpuidle_device *dev;
+
+	if (of_machine_is_compatible("qcom,x1p42100"))
+		static_branch_enable(&psci_s2idle_order);
 
 	for_each_present_cpu(cpu) {
 		ret = psci_idle_init_cpu(&pdev->dev, cpu);
