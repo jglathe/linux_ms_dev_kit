@@ -102,6 +102,19 @@ config EC_LENOVO_IDEAPAD_5_2IN1
 	  To compile this driver as a module, choose M here: the module will
 	  be called lenovo-ideapad-5-2in1-ec.
 
+config EC_LENOVO_IDEAPAD_SLIM5X
+	tristate "Lenovo IdeaPad Slim 5x (83HL) Embedded Controller driver"
+	depends on ARCH_QCOM || COMPILE_TEST
+	depends on I2C
+	help
+	  Say Y or M here to enable the Embedded Controller driver for the
+	  Qualcomm Snapdragon-based Lenovo IdeaPad Slim 5x 14Q8X9 (83HL).
+	  The driver reports system suspend and resume to the EC, which then
+	  shows the sleep state on the power LEDs and uses less power.
+
+	  To compile this driver as a module, choose M here: the module will
+	  be called lenovo-ideapad-slim5x-ec.
+
 config EC_LENOVO_THINKPAD_T14S
 	tristate "Lenovo Thinkpad T14s Embedded Controller driver"
 	depends on ARCH_QCOM || COMPILE_TEST
