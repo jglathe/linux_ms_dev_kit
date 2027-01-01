@@ -1834,6 +1834,18 @@ void msm_dp_bridge_hpd_notify(struct drm_bridge *bridge,
 	if (status == connector_status_connected) {
 		if (hpd_link_status == ISR_IRQ_HPD_PULSE_COUNT ||
 		    extra_status == DRM_CONNECTOR_DP_IRQ_HPD) {
+			/*
+			 * Blanking an external display exits the PHY while the
+			 * sink stays connected, but IRQ_HPD goes straight to AUX
+			 * (sink count, test requests). Bring the PHY back up
+			 * first, as detect() does, or every AUX transfer times
+			 * out and retries.
+			 */
+			scoped_guard(mutex, &dp->plugged_lock) {
+				if (dp->plugged)
+					msm_dp_display_host_phy_init(dp);
+			}
+
 			/* drm_bridge_connector sends the hotplug event */
 			msm_dp_irq_hpd_handle(dp, NULL);
 		} else if (hpd_link_status == ISR_HPD_REPLUG_COUNT) {
