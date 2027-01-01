@@ -14852,6 +14852,13 @@ F:	drivers/hid/hid-lenovo-go-s.c
 F:	drivers/hid/hid-lenovo-go.c
 F:	drivers/hid/hid-lenovo.c
 
+LENOVO IDEAPAD SLIM 5X EMBEDDED CONTROLLER DRIVER
+M:	Richard Paul <richardnpaul@outlook.com>
+L:	linux-arm-msm@vger.kernel.org
+S:	Maintained
+F:	Documentation/devicetree/bindings/embedded-controller/lenovo,ideapad-slim5x-ec.yaml
+F:	drivers/platform/arm64/lenovo-ideapad-slim5x-ec.c
+
 LENOVO YOGA BOOK 9 KEYBOARD DOCK DRIVER
 M:	Dave Carey <carvsdriver@gmail.com>
 L:	platform-driver-x86@vger.kernel.org
