@@ -1305,7 +1305,11 @@ static int audioreach_shmem_set_media_format(struct q6apm_graph *graph,
 
 		header->data_format = DATA_FORMAT_FIXED_POINT;
 		header->fmt_id = MEDIA_FMT_ID_PCM;
-		header->payload_size = struct_size(cfg, channel_mapping, num_channels);
+		/*
+		 * Older ADSP firmware (SC8280XP) apparently needs a dword
+		 * multiple here; an odd stereo size of 18 breaks playback.
+		 */
+		header->payload_size = ALIGN(struct_size(cfg, channel_mapping, num_channels), 4);
 		cfg->sample_rate = mcfg->sample_rate;
 		cfg->bit_width = mcfg->bit_width;
 		cfg->alignment = PCM_LSB_ALIGNED;
