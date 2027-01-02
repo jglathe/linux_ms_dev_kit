@@ -998,6 +998,11 @@
 		pinctrl-0 = <&eusb6_reset_n>;
 		pinctrl-names = "default";
 	};
+
+	embedded-controller@60 {
+		compatible = "lenovo,ideapad-slim5x-ec";
+		reg = <0x60>;
+	};
 };
 
 &i2c7 {

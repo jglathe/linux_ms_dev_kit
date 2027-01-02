@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: (GPL-2.0-only OR BSD-2-Clause)
+%YAML 1.2
+---
+$id: http://devicetree.org/schemas/embedded-controller/lenovo,ideapad-slim5x-ec.yaml#
+$schema: http://devicetree.org/meta-schemas/core.yaml#
+
+title: Lenovo IdeaPad Slim 5x Embedded Controller
+
+maintainers:
+  - Richard Paul <richardnpaul@outlook.com>
+
+description:
+  The Qualcomm Snapdragon-based Lenovo IdeaPad Slim 5x 14Q8X9 (83HL) has an
+  embedded controller that needs to be told about system suspend and resume. It
+  controls the power LEDs and lowers its own power use during sleep.
+
+properties:
+  compatible:
+    const: lenovo,ideapad-slim5x-ec
+
+  reg:
+    const: 0x60
+
+required:
+  - compatible
+  - reg
+
+additionalProperties: false
+
+examples:
+  - |
+    i2c {
+        #address-cells = <1>;
+        #size-cells = <0>;
+
+        embedded-controller@60 {
+            compatible = "lenovo,ideapad-slim5x-ec";
+            reg = <0x60>;
+        };
+    };
