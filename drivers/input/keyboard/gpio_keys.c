@@ -28,6 +28,7 @@
 #include <linux/of.h>
 #include <linux/of_irq.h>
 #include <linux/spinlock.h>
+#include <linux/suspend.h>
 #include <dt-bindings/input/gpio-keys.h>
 
 struct gpio_button_data {
@@ -53,6 +54,11 @@ struct gpio_button_data {
 	bool key_pressed;
 	bool suspended;
 	bool debounce_use_hrtimer;
+	bool silent_switch;	/* only the wakeup event should leave s2idle */
+	bool silent_suspend;	/* the handler runs in this suspend to do that */
+	bool wakeup_state;	/* last state seen in s2idle */
+	unsigned long irqflags;
+	const char *desc;
 };
 
 struct gpio_keys_drvdata {
@@ -408,11 +414,40 @@ static enum hrtimer_restart gpio_keys_debounce_timer(struct hrtimer *t)
 	return HRTIMER_NORESTART;
 }
 
+static bool gpio_keys_in_wakeup_state(struct gpio_button_data *bdata)
+{
+	int state = gpiod_get_value(bdata->gpiod);
+
+	return state == (bdata->button->wakeup_event_action == EV_ACT_ASSERTED);
+}
+
+/*
+ * Runs in s2idle. Leave it only if the switch has moved to its wakeup
+ * state. Follow any other change without waking up, so that the next move is
+ * recognized. Resume reports the final state.
+ */
+static void gpio_keys_suspended_switch(struct gpio_button_data *bdata)
+{
+	bool wakeup_state = gpio_keys_in_wakeup_state(bdata);
+
+	if (wakeup_state && !bdata->wakeup_state)
+		pm_wakeup_hard_event(bdata->input->dev.parent);
+	else
+		s2idle_wake();	/* no wakeup is pending, so all CPUs idle again */
+
+	bdata->wakeup_state = wakeup_state;
+}
+
 static irqreturn_t gpio_keys_gpio_isr(int irq, void *dev_id)
 {
 	struct gpio_button_data *bdata = dev_id;
 
 	BUG_ON(irq != bdata->irq);
+
+	if (bdata->silent_suspend && bdata->suspended) {
+		gpio_keys_suspended_switch(bdata);
+		return IRQ_HANDLED;
+	}
 
 	if (bdata->button->wakeup) {
 		const struct gpio_keys_button *button = bdata->button;
@@ -616,6 +651,12 @@ static int gpio_keys_setup_key(struct platform_device *pdev,
 			 */
 			break;
 		}
+
+		/* See gpio_keys_silence_switch() */
+		bdata->silent_switch = button->wakeup && button->type == EV_SW &&
+				       bdata->wakeup_trigger_type &&
+				       !button->wakeirq &&
+				       !gpiod_cansleep(bdata->gpiod);
 	} else {
 		if (button->irq) {
 			bdata->irq = button->irq;
@@ -670,6 +711,9 @@ static int gpio_keys_setup_key(struct platform_device *pdev,
 	 */
 	if (!button->can_disable)
 		irqflags |= IRQF_SHARED;
+
+	bdata->irqflags = irqflags;
+	bdata->desc = desc;
 
 	error = devm_request_any_context_irq(dev, bdata->irq, isr, irqflags,
 					     desc, bdata);
@@ -1004,6 +1048,73 @@ gpio_keys_button_disable_wakeup(struct gpio_button_data *bdata)
 }
 
 static int __maybe_unused
+gpio_keys_request_switch(struct gpio_button_data *bdata, unsigned long irqflags)
+{
+	int error;
+
+	error = devm_request_any_context_irq(bdata->input->dev.parent, bdata->irq,
+					     gpio_keys_gpio_isr, irqflags,
+					     bdata->desc, bdata);
+	return error < 0 ? error : 0;
+}
+
+static void __maybe_unused
+gpio_keys_restore_switch(struct gpio_button_data *bdata)
+{
+	int error;
+
+	bdata->silent_suspend = false;
+	bdata->suspended = false;
+
+	error = gpio_keys_request_switch(bdata, bdata->irqflags);
+	if (error)
+		dev_err(bdata->input->dev.parent,
+			"failed to restore IRQ %d: %d\n", bdata->irq, error);
+}
+
+/*
+ * s2idle does not need enable_irq_wake(): any interrupt that is left enabled
+ * brings the CPUs out of idle. So instead of arming a wakeup interrupt, whose
+ * handler would not run before resume, request the interrupt again with
+ * IRQF_NO_SUSPEND and let gpio_keys_suspended_switch() decide.
+ *
+ * Returns false if the switch has to be armed as a wakeup interrupt instead.
+ */
+static bool __maybe_unused
+gpio_keys_silence_switch(struct gpio_button_data *bdata)
+{
+	if (!bdata->silent_switch || pm_suspend_target_state != PM_SUSPEND_TO_IDLE)
+		return false;
+
+	devm_free_irq(bdata->input->dev.parent, bdata->irq, bdata);
+
+	bdata->wakeup_state = gpio_keys_in_wakeup_state(bdata);
+	bdata->silent_suspend = true;
+	bdata->suspended = true;
+
+	if (gpio_keys_request_switch(bdata, (bdata->irqflags & ~IRQF_SHARED) |
+					    IRQF_NO_SUSPEND)) {
+		/* Another device shares the interrupt. */
+		gpio_keys_restore_switch(bdata);
+		return false;
+	}
+
+	/* Catch a change from before the interrupt was requested. */
+	disable_irq(bdata->irq);
+	gpio_keys_suspended_switch(bdata);
+	enable_irq(bdata->irq);
+
+	return true;
+}
+
+static void __maybe_unused
+gpio_keys_unsilence_switch(struct gpio_button_data *bdata)
+{
+	devm_free_irq(bdata->input->dev.parent, bdata->irq, bdata);
+	gpio_keys_restore_switch(bdata);
+}
+
+static int __maybe_unused
 gpio_keys_enable_wakeup(struct gpio_keys_drvdata *ddata)
 {
 	struct gpio_button_data *bdata;
@@ -1012,7 +1123,7 @@ gpio_keys_enable_wakeup(struct gpio_keys_drvdata *ddata)
 
 	for (i = 0; i < ddata->pdata->nbuttons; i++) {
 		bdata = &ddata->data[i];
-		if (bdata->button->wakeup) {
+		if (bdata->button->wakeup && !gpio_keys_silence_switch(bdata)) {
 			error = gpio_keys_button_enable_wakeup(bdata);
 			if (error)
 				goto err_out;
@@ -1025,7 +1136,9 @@ gpio_keys_enable_wakeup(struct gpio_keys_drvdata *ddata)
 err_out:
 	while (i--) {
 		bdata = &ddata->data[i];
-		if (bdata->button->wakeup)
+		if (bdata->silent_suspend)
+			gpio_keys_unsilence_switch(bdata);
+		else if (bdata->button->wakeup)
 			gpio_keys_button_disable_wakeup(bdata);
 		bdata->suspended = false;
 	}
@@ -1041,6 +1154,10 @@ gpio_keys_disable_wakeup(struct gpio_keys_drvdata *ddata)
 
 	for (i = 0; i < ddata->pdata->nbuttons; i++) {
 		bdata = &ddata->data[i];
+		if (bdata->silent_suspend) {
+			gpio_keys_unsilence_switch(bdata);
+			continue;
+		}
 		bdata->suspended = false;
 		if (irqd_is_wakeup_set(irq_get_irq_data(bdata->irq)))
 			gpio_keys_button_disable_wakeup(bdata);
